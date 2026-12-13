@@ -1,3 +1,4 @@
+import { recordGameStep } from '@/lib/game-funnel';
 import CouncilDispatch from './CouncilDispatch';
 import CampaignCloudPanel from './CampaignCloudPanel';
 import { storyProgress } from '@/lib/story-progress';
@@ -330,8 +331,14 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
   if (game.showPresets && !game.gameConfig) {
     return (
       <PresetBrowser
-        onSelectPreset={game.handleSelectPreset}
-        onCustomScenario={game.handleCustomScenario}
+        onSelectPreset={(preset) => {
+          game.handleSelectPreset(preset);
+          recordGameStep('scenario_selected');
+        }}
+        onCustomScenario={() => {
+          game.handleCustomScenario();
+          recordGameStep('scenario_selected');
+        }}
         savedGames={game.savedGames}
         savesLoading={game.savesLoading}
         onLoadSavedGame={handleLoadSavedGame}

@@ -16,6 +16,7 @@
  */
 
 import posthog from 'posthog-js';
+import { recordGameStep } from './game-funnel';
 
 const PROJECT = 'open-historia' as const;
 
@@ -123,6 +124,7 @@ export function trackActivated(): void {
 
 /** Fire on each completion of a core product action. */
 export function trackCoreAction(action: CoreAction): void {
+  recordGameStep(action);
   emit('core_action', { action });
 }
 

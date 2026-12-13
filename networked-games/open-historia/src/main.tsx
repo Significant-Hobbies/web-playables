@@ -11,6 +11,10 @@ import '@fontsource-variable/playfair-display/index.css';
 import '@/src/styles/globals.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { router } from './router';
+import { beginGameVisit } from '@/lib/game-funnel';
+import { classifyMeasurementTraffic } from '@/lib/analytics';
+
+beginGameVisit(classifyMeasurementTraffic(location.search, navigator.webdriver));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
