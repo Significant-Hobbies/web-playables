@@ -335,7 +335,10 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
           game.handleSelectPreset(preset);
           recordGameStep('scenario_selected');
         }}
-        onCustomScenario={game.handleCustomScenario}
+        onCustomScenario={() => {
+          game.handleCustomScenario();
+          recordGameStep('scenario_selected');
+        }}
         savedGames={game.savedGames}
         savesLoading={game.savesLoading}
         onLoadSavedGame={handleLoadSavedGame}
