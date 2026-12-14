@@ -64,7 +64,12 @@ test('returning players can resume the newest campaign and still reach scenarios
   await page.goto('/play');
   const resume = page.getByRole('button', { name: /^Resume .*Year/ });
   await expect(resume).toBeInViewport();
-  await expect(resume).not.toContainText('Year 180');
+  await expect(resume).toContainText('Year 1939');
+  const campaigns = page.getByRole('region', { name: 'Saved campaigns' });
+  await expect(campaigns.getByTitle('Delete save').first()).toBeInViewport({ ratio: 0.95 });
+  expect(
+    await campaigns.locator('.setup-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)
+  ).toBe(true);
   await expect(
     page.getByRole('region', { name: 'Saved campaigns' }).getByTitle('Delete save')
   ).toHaveCount(10);

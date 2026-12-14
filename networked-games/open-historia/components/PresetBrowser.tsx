@@ -378,7 +378,7 @@ export default function PresetBrowser({
         {/* Header                                                            */}
         {/* ----------------------------------------------------------------- */}
         <header
-          className={`shrink-0 pt-10 sm:pt-14 pb-4 px-6 text-center select-none transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-6'}`}
+          className={`shrink-0 pt-14 pb-4 px-6 text-center select-none transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-6'}`}
         >
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 drop-shadow-lg">
             OPEN HISTORIA

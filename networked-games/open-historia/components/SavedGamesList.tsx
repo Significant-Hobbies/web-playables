@@ -104,7 +104,7 @@ export default function SavedGamesList({
           {importError}
         </div>
       )}
-      <div className="grid gap-2 max-h-44 overflow-y-auto setup-scroll p-1">
+      <div className="grid grid-cols-1 gap-2 max-h-38 overflow-y-auto setup-scroll p-1">
         {savedGames.map((save, index) => {
           const isAutosave = save.id === 'autosave';
           const turn = 'turn' in save.gameState ? save.gameState.turn : '?';
@@ -162,8 +162,8 @@ export default function SavedGamesList({
                     </svg>
                   )}
                 </span>
-                <span className="block min-w-0">
-                  <span className="flex items-center gap-2 text-sm text-slate-200">
+                <span className="block min-w-0 flex-1">
+                  <span className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm text-slate-200">
                     <span className="font-medium text-amber-400">
                       {index === 0 ? 'Resume' : isAutosave ? 'Autosave' : 'Save'}
                     </span>
@@ -178,14 +178,14 @@ export default function SavedGamesList({
                   </span>
                 </span>
               </button>
-              <div className="flex items-center gap-1 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
+              <div className="flex items-center gap-1 shrink-0 transition-all">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     void downloadSave(save, nation);
                   }}
-                  className="text-[11px] text-slate-500 hover:text-amber-300 px-2 py-1 rounded-lg hover:bg-slate-800/60"
+                  className="text-[11px] text-slate-400 hover:text-amber-300 px-2 py-1 rounded-lg hover:bg-slate-800/60"
                   title="Export this save as JSON"
                 >
                   Export
