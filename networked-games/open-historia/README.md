@@ -1,8 +1,20 @@
 # Open Historia
 
-**Rewrite history through AI-powered grand strategy.**
+[Play Open Historia in your browser](https://historia.aliveville.com/play?utm_source=github&utm_medium=readme&utm_campaign=historia_first_turn)
 
-Open Historia is a unique strategy game where you command nations using natural language. Issue orders like "Invade West Coast" or "Negotiate trade with Japan", and watch as AI adjudicates outcomes, drives independent nation behavior, and creates emergent narratives spanning from ancient empires to speculative futures.
+Choose a nation and write orders in plain language. The AI simulates the consequences on the map. Its account of events is fictional and can diverge from history.
+
+## Try two turns
+
+Choose a scenario and a nation, then select **Initialize Simulation**. Open **Orders**, enter the following order and press Enter to queue it.
+
+> Fund a new library in the capital from the education budget. Protect teacher salaries.
+
+Set **Time per turn** to one month and select **Advance**. Check what the council approved and what it had to postpone. Then queue a second order and advance again.
+
+> Report on the library. What work is still unfinished, and which services lost funding?
+
+Compare the report with the first turn. If the budget is too tight, try opening a reading room in an existing building. The next decision is yours.
 
 ---
 
