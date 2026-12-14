@@ -4,7 +4,11 @@ HTML5 games hub — a tiny framework (`gamekit`) + games built on it, playable o
 the web, embeddable anywhere, and packaged to [YouTube Playables](https://developers.google.com/youtube/gaming/playables)
 certification spec.
 
-Live arcade: <https://idle.aliveville.com>
+[Browse the arcade](https://idle.aliveville.com) or [play Open Historia](https://historia.aliveville.com/play?utm_source=github&utm_medium=readme&utm_campaign=historia_arcade).
+
+In Open Historia, choose a nation, issue an order in your own words and see
+how the world responds. [Try a two-turn campaign](networked-games/open-historia/README.md#try-two-turns).
+This game uses an online AI service and runs separately from the offline arcade games.
 
 ## Layout
 
