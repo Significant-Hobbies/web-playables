@@ -44,6 +44,56 @@ async function startCampaign(page: import('@playwright/test').Page) {
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
 }
 
+test('returning players can resume the newest campaign and still reach scenarios', async ({
+  page,
+}) => {
+  await startCampaign(page);
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  const savedUrl = page.url();
+  await page.evaluate(() => {
+    const key = 'open_historia_saves';
+    const [latest] = JSON.parse(localStorage.getItem(key)!);
+    const older = Array.from({ length: 9 }, (_, i) => ({
+      ...latest,
+      id: 'older-' + i,
+      timestamp: latest.timestamp - 1000 * (i + 1),
+      gameState: { ...latest.gameState, turn: 1800 + i },
+    }));
+    localStorage.setItem(key, JSON.stringify([...older, latest]));
+  });
+  if ((page.viewportSize()?.width ?? 0) < 500)
+    await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/play');
+  const resume = page.getByRole('button', { name: /^Resume .*Year/ });
+  await expect(resume).toBeInViewport();
+  await expect(resume).toContainText('Year 1939');
+  const campaigns = page.getByRole('region', { name: 'Saved campaigns' });
+  await expect(campaigns.getByTitle('Delete save').first()).toBeInViewport({ ratio: 0.95 });
+  expect(
+    await campaigns.locator('.setup-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)
+  ).toBe(true);
+  const deletes = campaigns.getByTitle('Delete save');
+  await expect(deletes).toHaveCount(10);
+  if ((page.viewportSize()?.width ?? 0) < 500) {
+    // Mobile WebKit has no wheel input. Keyboard focus must reveal older controls.
+    await deletes.last().focus();
+  } else {
+    await deletes.first().hover();
+    await page.mouse.wheel(0, 900);
+  }
+  await expect(deletes.last()).toBeInViewport();
+  await resume.focus();
+  await expect(resume).toBeInViewport();
+  const scenario = page.getByRole('button', { name: /^war World War II/ });
+  await scenario.scrollIntoViewIfNeeded();
+  await expect(scenario).toBeInViewport();
+  await resume.click();
+  await showPanel(page, 'Orders');
+  await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
+  await expect(page).toHaveURL(savedUrl);
+});
+
 test('unavailable URL save explains recovery and preserves existing saves', async ({
   page,
 }, testInfo) => {

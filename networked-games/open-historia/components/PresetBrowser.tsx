@@ -301,6 +301,33 @@ export default function PresetBrowser({
     }
   }, [activeCategory]);
 
+  const hasCampaigns = Boolean(savedGames?.length && onLoadSavedGame && onDeleteSavedGame);
+  const showSaveSection = savesLoading || hasCampaigns;
+  const saveControls = (
+    <>
+      {/* Saved games */}
+      {savesLoading && (
+        <div className="w-full mb-4 text-center text-sm text-slate-300 animate-pulse">
+          Loading saves...
+        </div>
+      )}
+      {!savesLoading &&
+        onLoadSavedGame &&
+        onDeleteSavedGame &&
+        Boolean((savedGames?.length ?? 0) > 0 || onRefreshSavedGames) && (
+          <div className="w-full mb-4">
+            <SavedGamesList
+              savedGames={savedGames ?? []}
+              onLoad={onLoadSavedGame}
+              onDelete={onDeleteSavedGame}
+              onImport={onRefreshSavedGames}
+              getNationName={getNationName}
+            />
+          </div>
+        )}
+    </>
+  );
+
   // All category tabs (built-in + "All")
   const tabs = [
     { id: 'all', name: 'All', description: 'Browse every available scenario' },
@@ -331,7 +358,7 @@ export default function PresetBrowser({
       />
 
       {/* Content wrapper */}
-      <div className="relative z-10 flex flex-col h-full">
+      <div className="relative z-10 flex flex-col h-full overflow-y-auto setup-scroll">
         {/* Auth bar (top-right) */}
         <div className="absolute top-4 right-6 z-20">
           {authSession?.user ? (
@@ -351,7 +378,7 @@ export default function PresetBrowser({
         {/* Header                                                            */}
         {/* ----------------------------------------------------------------- */}
         <header
-          className={`shrink-0 pt-10 sm:pt-14 pb-4 px-6 text-center select-none transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-6'}`}
+          className={`shrink-0 pt-14 pb-4 px-6 text-center select-none transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-6'}`}
         >
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 drop-shadow-lg">
             OPEN HISTORIA
@@ -360,7 +387,9 @@ export default function PresetBrowser({
             Rewrite the Course of History
           </p>
           <p className="mt-1 text-xs text-slate-700 tracking-wide">
-            Choose a scenario below or craft your own
+            {hasCampaigns
+              ? 'Resume a campaign or start a new scenario'
+              : 'Choose a scenario below or craft your own'}
           </p>
           {/* Decorative rule */}
           <div className="mx-auto mt-5 w-48 h-px bg-gradient-to-r from-transparent via-amber-700/40 to-transparent" />
@@ -369,59 +398,65 @@ export default function PresetBrowser({
         {/* ----------------------------------------------------------------- */}
         {/* Sample timeline proof                                             */}
         {/* ----------------------------------------------------------------- */}
-        {sampleTimeline?.storyPath && (
-          <section
-            aria-label="Sample historical timeline"
-            className={`sample-timeline-proof shrink-0 px-4 sm:px-6 pb-4 transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
-          >
-            <div className="sample-timeline-card max-w-3xl mx-auto rounded-2xl border border-amber-700/30 bg-slate-900/60 backdrop-blur-sm px-5 sm:px-7 py-5">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-amber-500/80 font-bold">
-                    Sample timeline
-                  </p>
-                  <h2 className="mt-1 text-lg sm:text-xl font-serif text-slate-100">
-                    {sampleTimeline.storyPath.name}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500 max-w-xl">
-                    A real, sourced historical thread you can rewind, branch, or rewrite.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectPreset(sampleTimeline)}
-                  className="shrink-0 inline-flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-widest text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
-                >
-                  Start exploring
-                  <span aria-hidden="true">&rarr;</span>
-                </button>
-              </div>
-
-              <ol className="sample-timeline-steps mt-4 relative border-l border-amber-700/30 pl-5 space-y-3">
-                {sampleTimeline.storyPath.steps.map((step) => (
-                  <li key={step.id} className="relative">
-                    <span
-                      className="absolute -left-[27px] top-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-slate-900"
-                      aria-hidden="true"
-                    />
-                    <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="text-[11px] font-mono text-amber-400">{step.year}</span>
-                      <span className="text-sm font-bold text-slate-200">{step.title}</span>
-                    </div>
-                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                      {step.description}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-
-              {sampleTimeline.storyPath.sourceNotes && (
-                <p className="sample-timeline-source mt-3 text-[10px] text-slate-600 italic">
-                  {sampleTimeline.storyPath.sourceNotes}
-                </p>
-              )}
-            </div>
+        {showSaveSection ? (
+          <section aria-label="Saved campaigns" className="shrink-0 px-4 sm:px-6">
+            {saveControls}
           </section>
+        ) : (
+          sampleTimeline?.storyPath && (
+            <section
+              aria-label="Sample historical timeline"
+              className={`sample-timeline-proof shrink-0 px-4 sm:px-6 pb-4 transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
+            >
+              <div className="sample-timeline-card max-w-3xl mx-auto rounded-2xl border border-amber-700/30 bg-slate-900/60 backdrop-blur-sm px-5 sm:px-7 py-5">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="min-w-0">
+                    <p className="text-[10px] uppercase tracking-[0.2em] text-amber-500/80 font-bold">
+                      Sample timeline
+                    </p>
+                    <h2 className="mt-1 text-lg sm:text-xl font-serif text-slate-100">
+                      {sampleTimeline.storyPath.name}
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500 max-w-xl">
+                      A real, sourced historical thread you can rewind, branch, or rewrite.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectPreset(sampleTimeline)}
+                    className="shrink-0 inline-flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-widest text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                  >
+                    Start exploring
+                    <span aria-hidden="true">&rarr;</span>
+                  </button>
+                </div>
+
+                <ol className="sample-timeline-steps mt-4 relative border-l border-amber-700/30 pl-5 space-y-3">
+                  {sampleTimeline.storyPath.steps.map((step) => (
+                    <li key={step.id} className="relative">
+                      <span
+                        className="absolute -left-[27px] top-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-slate-900"
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span className="text-[11px] font-mono text-amber-400">{step.year}</span>
+                        <span className="text-sm font-bold text-slate-200">{step.title}</span>
+                      </div>
+                      <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                        {step.description}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+
+                {sampleTimeline.storyPath.sourceNotes && (
+                  <p className="sample-timeline-source mt-3 text-[10px] text-slate-600 italic">
+                    {sampleTimeline.storyPath.sourceNotes}
+                  </p>
+                )}
+              </div>
+            </section>
+          )
         )}
 
         {/* ----------------------------------------------------------------- */}
@@ -467,12 +502,12 @@ export default function PresetBrowser({
         <div
           ref={scrollRef}
           data-category={activeCategory}
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain px-4 sm:px-8 md:px-12 lg:px-20 pb-4 scroll-smooth setup-scroll"
+          className="min-h-48 flex-1 overflow-y-auto overflow-x-hidden touch-pan-y px-4 sm:px-8 md:px-12 lg:px-20 pb-4 scroll-smooth setup-scroll"
           style={{
             maskImage:
-              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 80px), transparent 100%)',
+              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 16px), transparent 100%)',
             WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 80px), transparent 100%)',
+              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 16px), transparent 100%)',
           }}
         >
           {presets.length === 0 ? (
@@ -494,26 +529,7 @@ export default function PresetBrowser({
         <footer
           className={`shrink-0 px-6 pt-3 pb-8 flex flex-col items-center gap-3 transition-all duration-600 ease-out ${footerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
         >
-          {/* Saved games */}
-          {savesLoading && (
-            <div className="w-full mb-4 text-center text-sm text-slate-600 animate-pulse">
-              Loading saves...
-            </div>
-          )}
-          {!savesLoading &&
-            onLoadSavedGame &&
-            onDeleteSavedGame &&
-            Boolean((savedGames?.length ?? 0) > 0 || onRefreshSavedGames) && (
-              <div className="w-full mb-4">
-                <SavedGamesList
-                  savedGames={savedGames ?? []}
-                  onLoad={onLoadSavedGame}
-                  onDelete={onDeleteSavedGame}
-                  onImport={onRefreshSavedGames}
-                  getNationName={getNationName}
-                />
-              </div>
-            )}
+          {!showSaveSection && saveControls}
 
           {/* Decorative rule */}
           <div className="w-48 h-px bg-gradient-to-r from-transparent via-slate-700/50 to-transparent mb-1" />
