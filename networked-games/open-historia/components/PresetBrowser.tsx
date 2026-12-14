@@ -301,13 +301,13 @@ export default function PresetBrowser({
     }
   }, [activeCategory]);
 
-  const hasCampaigns =
-    !savesLoading && Boolean(savedGames?.length && onLoadSavedGame && onDeleteSavedGame);
+  const hasCampaigns = Boolean(savedGames?.length && onLoadSavedGame && onDeleteSavedGame);
+  const showSaveSection = savesLoading || hasCampaigns;
   const saveControls = (
     <>
       {/* Saved games */}
       {savesLoading && (
-        <div className="w-full mb-4 text-center text-sm text-slate-600 animate-pulse">
+        <div className="w-full mb-4 text-center text-sm text-slate-300 animate-pulse">
           Loading saves...
         </div>
       )}
@@ -398,7 +398,7 @@ export default function PresetBrowser({
         {/* ----------------------------------------------------------------- */}
         {/* Sample timeline proof                                             */}
         {/* ----------------------------------------------------------------- */}
-        {hasCampaigns ? (
+        {showSaveSection ? (
           <section aria-label="Saved campaigns" className="shrink-0 px-4 sm:px-6">
             {saveControls}
           </section>
@@ -502,12 +502,12 @@ export default function PresetBrowser({
         <div
           ref={scrollRef}
           data-category={activeCategory}
-          className="min-h-48 flex-1 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain px-4 sm:px-8 md:px-12 lg:px-20 pb-4 scroll-smooth setup-scroll"
+          className="min-h-48 flex-1 overflow-y-auto overflow-x-hidden touch-pan-y px-4 sm:px-8 md:px-12 lg:px-20 pb-4 scroll-smooth setup-scroll"
           style={{
             maskImage:
-              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 80px), transparent 100%)',
+              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 16px), transparent 100%)',
             WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 80px), transparent 100%)',
+              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 16px), transparent 100%)',
           }}
         >
           {presets.length === 0 ? (
@@ -529,7 +529,7 @@ export default function PresetBrowser({
         <footer
           className={`shrink-0 px-6 pt-3 pb-8 flex flex-col items-center gap-3 transition-all duration-600 ease-out ${footerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
         >
-          {!hasCampaigns && saveControls}
+          {!showSaveSection && saveControls}
 
           {/* Decorative rule */}
           <div className="w-48 h-px bg-gradient-to-r from-transparent via-slate-700/50 to-transparent mb-1" />

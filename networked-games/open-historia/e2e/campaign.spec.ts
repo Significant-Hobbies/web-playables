@@ -50,6 +50,7 @@ test('returning players can resume the newest campaign and still reach scenarios
   await startCampaign(page);
   await saveCampaign(page);
   await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  const savedUrl = page.url();
   await page.evaluate(() => {
     const key = 'open_historia_saves';
     const [latest] = JSON.parse(localStorage.getItem(key)!);
@@ -61,6 +62,8 @@ test('returning players can resume the newest campaign and still reach scenarios
     }));
     localStorage.setItem(key, JSON.stringify([...older, latest]));
   });
+  if ((page.viewportSize()?.width ?? 0) < 500)
+    await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/play');
   const resume = page.getByRole('button', { name: /^Resume .*Year/ });
   await expect(resume).toBeInViewport();
@@ -70,16 +73,25 @@ test('returning players can resume the newest campaign and still reach scenarios
   expect(
     await campaigns.locator('.setup-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)
   ).toBe(true);
-  await expect(
-    page.getByRole('region', { name: 'Saved campaigns' }).getByTitle('Delete save')
-  ).toHaveCount(10);
+  const deletes = campaigns.getByTitle('Delete save');
+  await expect(deletes).toHaveCount(10);
+  if ((page.viewportSize()?.width ?? 0) < 500) {
+    // Mobile WebKit has no wheel input. Keyboard focus must reveal older controls.
+    await deletes.last().focus();
+  } else {
+    await deletes.first().hover();
+    await page.mouse.wheel(0, 900);
+  }
+  await expect(deletes.last()).toBeInViewport();
+  await resume.focus();
+  await expect(resume).toBeInViewport();
   const scenario = page.getByRole('button', { name: /^war World War II/ });
   await scenario.scrollIntoViewIfNeeded();
   await expect(scenario).toBeInViewport();
   await resume.click();
   await showPanel(page, 'Orders');
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
-  expect(page.url()).not.toContain('older-');
+  await expect(page).toHaveURL(savedUrl);
 });
 
 test('unavailable URL save explains recovery and preserves existing saves', async ({

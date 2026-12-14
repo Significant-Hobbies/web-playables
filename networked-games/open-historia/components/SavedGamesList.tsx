@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { importSavedGame, loadGame, type SavedGame } from '@/lib/game-storage';
 
 interface SavedGamesListProps {
+  /** listSavedGames returns local and merged cloud results newest first. */
   savedGames: SavedGame[];
   onLoad: (saveId: string) => void;
   onDelete: (saveId: string) => void | Promise<void>;
