@@ -199,8 +199,39 @@ describe('Free AI gateway SDK adapter', () => {
     expect(requests[0].headers.get('authorization')).toBe('Bearer service-binding');
     const body = JSON.parse(await requests[0].clone().text());
     expect(body.model).toBe('auto');
+    expect(body.min_reasoning_level).toBe(path === '/turn' ? 'high' : undefined);
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.max_tokens).toBe(2048);
+  });
+
+  it('relaxes the tier only on the existing retry and resets it for the next turn', async () => {
+    const output = { message: 'Aid agreed.', updates: [], storySoFar: 'Aid agreed.' };
+    const { binding, fetch } = gatewayBinding([JSON.stringify(output), JSON.stringify(output)]);
+    fetch.mockResolvedValueOnce(
+      Response.json({ error: { code: 'no_candidate', message: 'Unavailable' } }, { status: 503 })
+    );
+    for (let i = 0; i < 2; i++) {
+      const response = await app.request(
+        '/turn',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            command: 'Negotiate aid.',
+            gameState: { turn: 1940, players: { player: { name: 'Britain' } } },
+            config: { provider: 'free-ai', model: 'auto' },
+          }),
+        },
+        { FREE_AI: binding, NODE_ENV: 'production' } as never
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject(output);
+    }
+    expect(fetch).toHaveBeenCalledTimes(3);
+    const bodies = await Promise.all(fetch.mock.calls.map(([req]) => req.clone().json()));
+    expect(bodies[0]).toMatchObject({ model: 'auto', min_reasoning_level: 'high' });
+    expect(bodies[1]).toEqual({ ...bodies[0], min_reasoning_level: undefined });
+    expect(bodies[2]).toMatchObject({ model: 'auto', min_reasoning_level: 'high' });
   });
 
   it('does not use Workers AI when production gateway binding is missing', async () => {

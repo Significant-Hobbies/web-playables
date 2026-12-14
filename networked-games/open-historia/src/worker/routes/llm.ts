@@ -119,7 +119,9 @@ const setGatewayReceiptHeaders = (headers: Headers, receipt: GatewayReceipt | nu
   headers.set('x-open-historia-gateway-attempts', String(receipt.attempts));
 };
 
-function createFreeAiGatewayModel(binding: Fetcher, structured = false) {
+function createFreeAiGatewayModel(binding: Fetcher, structured: boolean, preferHigh: boolean) {
+  // Each generation owns its adapter. Let the SDK's single retry use the full free pool.
+  let firstAttempt = true;
   const provider = createOpenAICompatible({
     name: 'free-ai',
     baseURL: 'https://fleet-gateway.internal/v1',
@@ -127,6 +129,11 @@ function createFreeAiGatewayModel(binding: Fetcher, structured = false) {
     headers: { 'x-gateway-project-id': 'open-historia' },
     fetch: (input, init) => binding.fetch(new Request(input, init)),
     supportsStructuredOutputs: structured,
+    transformRequestBody(body) {
+      if (!preferHigh || !firstAttempt) return body;
+      firstAttempt = false;
+      return { ...body, min_reasoning_level: 'high' };
+    },
   });
   return provider.chatModel('auto');
 }
@@ -134,9 +141,10 @@ function createFreeAiGatewayModel(binding: Fetcher, structured = false) {
 export function selectFreeAiGatewayModel(
   binding: Fetcher | undefined,
   nodeEnv: string | undefined,
-  structured = false
+  structured = false,
+  preferHigh = false
 ) {
-  if (binding) return createFreeAiGatewayModel(binding, structured);
+  if (binding) return createFreeAiGatewayModel(binding, structured, preferHigh);
   if ((nodeEnv ?? process.env.NODE_ENV) === 'production') {
     throw new Error('Free AI gateway service binding is required in production');
   }
@@ -394,7 +402,8 @@ async function callProvider(
       const gatewayModel = selectFreeAiGatewayModel(
         env.FREE_AI,
         env.NODE_ENV,
-        responseKind === 'storyDecision'
+        responseKind === 'storyDecision',
+        responseKind === 'turn'
       );
       if (gatewayModel) {
         try {
