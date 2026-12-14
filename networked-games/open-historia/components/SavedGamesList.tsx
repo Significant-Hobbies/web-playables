@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import type React from 'react';
+import { useRef, useState } from 'react';
 
 import { importSavedGame, loadGame, type SavedGame } from '@/lib/game-storage';
 
@@ -83,8 +84,8 @@ export default function SavedGamesList({
       />
       <div className="flex items-center gap-3 mb-3">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-700/40 to-transparent" />
-        <h2 className="text-xs uppercase tracking-widest text-slate-600 font-bold shrink-0">
-          Continue Playing
+        <h2 className="text-xs uppercase tracking-widest text-slate-300 font-bold shrink-0">
+          {savedGames.length ? 'Continue Playing' : 'Saved games'}
         </h2>
         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-700/40 to-transparent" />
         {onImport && (
@@ -103,8 +104,8 @@ export default function SavedGamesList({
           {importError}
         </div>
       )}
-      <div className="grid gap-2">
-        {savedGames.map((save) => {
+      <div className="grid gap-2 max-h-44 overflow-y-auto setup-scroll p-1">
+        {savedGames.map((save, index) => {
           const isAutosave = save.id === 'autosave';
           const turn = 'turn' in save.gameState ? save.gameState.turn : '?';
           const nation = getNationName
@@ -121,14 +122,14 @@ export default function SavedGamesList({
           return (
             <div
               key={save.id}
-              className="flex items-center justify-between gap-4 px-4 py-3 bg-slate-900/60 border border-slate-700/30 rounded-xl hover:border-amber-600/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-amber-900/10 transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between gap-1 sm:gap-4 px-2 sm:px-4 py-3 bg-slate-900/60 border border-slate-700/30 rounded-xl hover:border-amber-600/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-amber-900/10 transition-all duration-200 group cursor-pointer"
             >
               <button
                 type="button"
                 onClick={() => onLoad(save.id)}
-                className="min-w-0 flex-1 flex items-center gap-3 text-left"
+                className="min-w-0 flex-1 flex items-center gap-3 text-left rounded-lg focus-visible:ring-2 focus-visible:ring-amber-400"
               >
-                <span className="shrink-0 w-8 h-8 rounded-xl bg-slate-800/60 border border-slate-700/30 flex items-center justify-center">
+                <span className="hidden sm:flex shrink-0 w-8 h-8 rounded-xl bg-slate-800/60 border border-slate-700/30 items-center justify-center">
                   {isAutosave ? (
                     <svg
                       aria-hidden="true"
@@ -163,18 +164,21 @@ export default function SavedGamesList({
                 </span>
                 <span className="block min-w-0">
                   <span className="flex items-center gap-2 text-sm text-slate-200">
-                    <span className="font-medium">{isAutosave ? 'Autosave' : 'Save'}</span>
+                    <span className="font-medium text-amber-400">
+                      {index === 0 ? 'Resume' : isAutosave ? 'Autosave' : 'Save'}
+                    </span>
                     <span className="text-slate-700">&middot;</span>
                     <span className="text-amber-400/80 truncate">{nation}</span>
                     <span className="text-slate-700">&middot;</span>
-                    <span className="text-slate-400">Year {turn}</span>
+                    <span className="text-slate-300 shrink-0">Year {turn}</span>
                   </span>
-                  <span className="block text-[11px] text-slate-600 mt-0.5 truncate">
-                    {difficulty} &middot; {date} &middot; {save.gameConfig.scenario.slice(0, 80)}
+                  <span className="block text-[11px] text-slate-400 mt-0.5 truncate">
+                    {date} &middot; {index === 0 && isAutosave ? 'Autosave' : difficulty} &middot;{' '}
+                    {save.gameConfig.scenario.slice(0, 80)}
                   </span>
                 </span>
               </button>
-              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
+              <div className="flex items-center gap-1 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -200,7 +204,7 @@ export default function SavedGamesList({
                         )
                       );
                   }}
-                  className="text-xs text-slate-700 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-slate-800/60"
+                  className="text-xs text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-slate-800/60"
                   title="Delete save"
                 >
                   &#x2715;

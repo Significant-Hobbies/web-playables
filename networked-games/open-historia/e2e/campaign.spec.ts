@@ -44,6 +44,39 @@ async function startCampaign(page: import('@playwright/test').Page) {
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
 }
 
+test('returning players can resume the newest campaign and still reach scenarios', async ({
+  page,
+}) => {
+  await startCampaign(page);
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const key = 'open_historia_saves';
+    const [latest] = JSON.parse(localStorage.getItem(key)!);
+    const older = Array.from({ length: 9 }, (_, i) => ({
+      ...latest,
+      id: 'older-' + i,
+      timestamp: latest.timestamp - 1000 * (i + 1),
+      gameState: { ...latest.gameState, turn: 1800 + i },
+    }));
+    localStorage.setItem(key, JSON.stringify([...older, latest]));
+  });
+  await page.goto('/play');
+  const resume = page.getByRole('button', { name: /^Resume .*Year/ });
+  await expect(resume).toBeInViewport();
+  await expect(resume).not.toContainText('Year 180');
+  await expect(
+    page.getByRole('region', { name: 'Saved campaigns' }).getByTitle('Delete save')
+  ).toHaveCount(10);
+  const scenario = page.getByRole('button', { name: /^war World War II/ });
+  await scenario.scrollIntoViewIfNeeded();
+  await expect(scenario).toBeInViewport();
+  await resume.click();
+  await showPanel(page, 'Orders');
+  await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
+  expect(page.url()).not.toContain('older-');
+});
+
 test('unavailable URL save explains recovery and preserves existing saves', async ({
   page,
 }, testInfo) => {
