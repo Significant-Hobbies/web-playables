@@ -93,12 +93,42 @@ const structuredData = JSON.stringify({
       data-endpoint="https://ingest.sassmaker.com/v1/browser"
     ></script>
     <script is:inline>
-      document.addEventListener('click', (event) => {
+      document.addEventListener('click', async (event) => {
         const target = event.target;
         if (!(target instanceof Element)) return;
         const tracked = target.closest('[data-app-health-event]');
         const name = tracked?.getAttribute('data-app-health-event');
-        if (name && typeof window.appHealth?.track === 'function') window.appHealth.track(name);
+        const tracker = window.appHealth;
+        if (!name || typeof tracker?.track !== 'function') return;
+        try {
+          tracker.track(name);
+        } catch {
+          return;
+        }
+
+        // A same-tab Play click can unload before the tracker finishes recording it.
+        if (
+          !tracked.matches('a[href="/play"]:not([target], [download])') ||
+          document.querySelector('base[target]') ||
+          event.defaultPrevented || !event.cancelable || event.button !== 0 ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          typeof tracker.flushForNavigation !== 'function'
+        ) return;
+
+        event.preventDefault();
+        let timer;
+        try {
+          const limit = new Promise((resolve) => { timer = setTimeout(resolve, 180); });
+          const sent = await Promise.race([tracker.flushForNavigation(), limit]);
+          if (sent === false && typeof tracker.flush === 'function') {
+            await Promise.race([tracker.flush(), limit]);
+          }
+        } catch {
+          // Play remains available even if telemetry fails.
+        } finally {
+          clearTimeout(timer);
+          window.location.assign('/play');
+        }
       });
     </script>
     <script
