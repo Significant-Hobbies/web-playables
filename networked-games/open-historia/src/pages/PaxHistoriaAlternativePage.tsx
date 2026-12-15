@@ -154,7 +154,7 @@ export default function PaxHistoriaAlternativePage() {
         </Link>
         {' · '}
         <a
-          href="https://github.com/sarthakagrawal927/open-historia"
+          href="https://github.com/Significant-Hobbies/web-playables/tree/main/networked-games/open-historia"
           aria-label="GitHub repository"
           title="GitHub repository"
           target="_blank"

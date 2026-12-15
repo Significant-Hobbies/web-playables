@@ -14,7 +14,7 @@ Type “invade Bohemia” or “send envoy to the Ottoman court.” An AI Game M
 
 [Pick a scenario and start](https://historia.aliveville.com/play)
 
-No account required · free AI option · bring your own key · [GitHub repository](https://github.com/sarthakagrawal927/open-historia)
+No account required · free AI option · bring your own key · [GitHub repository](https://github.com/Significant-Hobbies/web-playables/tree/main/networked-games/open-historia)
 
 ·  THE PITCH  ·
 
@@ -55,4 +55,4 @@ Choose from 20+ historical, modern, alternate, and fictional presets—or write 
 [Open the playable prototype](https://historia.aliveville.com/play)
 
 Held project · playable core loop ·
-[GitHub repository](https://github.com/sarthakagrawal927/open-historia)
+[GitHub repository](https://github.com/Significant-Hobbies/web-playables/tree/main/networked-games/open-historia)
