@@ -196,6 +196,27 @@ export function sanitizeAiPayload(payload: unknown, fallbackYear: number): Sanit
 }
 
 /**
+ * A received dispatch is already a Worker result, not raw provider output.
+ * Reject the whole turn if normalization would silently discard an update.
+ */
+export function readTurnDispatch(payload: unknown, fallbackYear: number): SanitizedTurn | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const { message, updates = [], error } = payload as Record<string, unknown>;
+  if (error) return null;
+  if (typeof message !== 'string' || !message.trim() || !Array.isArray(updates)) return null;
+
+  // Only numeric Worker fields may reach the provider parser's number coercion.
+  for (const update of updates) {
+    if (!update || typeof update !== 'object' || Array.isArray(update)) return null;
+    if (update.type === 'time' && !Number.isFinite(update.amount)) return null;
+    if (update.type === 'event' && update.year !== undefined && !Number.isFinite(update.year))
+      return null;
+  }
+  const dispatch = sanitizeAiPayload(payload, fallbackYear);
+  return dispatch.updates.length === updates.length ? dispatch : null;
+}
+
+/**
  * Full pipeline: raw LLM text -> safe, typed turn payload. Never throws.
  *
  * On a JSON parse failure it returns a safe payload with `updates: []` and

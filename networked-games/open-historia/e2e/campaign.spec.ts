@@ -880,3 +880,55 @@ test('guest turn with no readable response keeps its order for retry', async ({ 
   await expect(page.getByText(/returned no dispatch/)).toBeVisible();
   await expect(page.getByText('1 order queued')).toBeVisible();
 });
+
+test('malformed updates never consume an order, advance time or leak into a retry', async ({
+  page,
+}) => {
+  const attempts: { command: string; storySoFar?: string; events: unknown[] }[] = [];
+  const invalid = [
+    {},
+    [{ type: 'event', description: 'Partial update', eventType: 'economy' }, null],
+    [{ type: 'owner', provinceName: 3, newOwnerId: 'player' }],
+  ];
+  await page.route('**/api/turn', async (route) => {
+    const updates = invalid[attempts.length];
+    attempts.push(route.request().postDataJSON());
+    await route.fulfill({
+      json: updates
+        ? { message: 'Tentative dispatch.', updates, storySoFar: 'Invalid memory.' }
+        : { message: 'Harbor funded.', updates: [] },
+    });
+  });
+  await startCampaign(page);
+  await selectTimeStep(page);
+  const input = page.getByRole('textbox', { name: /Enter orders/ });
+  const orders = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const advance = orders.getByRole('button', { name: /^advance$/i });
+  await input.fill('Fund the harbor');
+  await input.press('Enter');
+  for (let index = 0; index < invalid.length; index++) {
+    await advance.click();
+    await expect(orders.getByText(/returned no dispatch/)).toHaveCount(index + 1);
+    await expect(orders.getByText('1 order queued')).toBeVisible();
+    await expect(orders.getByText(/Tentative dispatch|Partial update|Network Error/)).toHaveCount(
+      0
+    );
+    await expect(page.locator('.campaign-hud b')).toHaveText('1939');
+    await expect(advance).toBeEnabled();
+  }
+  await advance.click();
+  await expect(orders.getByText('Harbor funded.', { exact: true })).toBeVisible();
+  await expect(page.locator('.campaign-hud b')).toHaveText('1940');
+  await expect(orders.getByText('No orders queued')).toBeVisible();
+  expect(attempts).toHaveLength(invalid.length + 1);
+  for (const attempt of attempts) {
+    expect(attempt.command).toBe('ORDERS:\n1. Fund the harbor\n\nThen Advance time by 1y.');
+    expect(attempt.storySoFar).not.toBe('Invalid memory.');
+    expect(attempt.events).toEqual(attempts[0].events);
+  }
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(orders.getByText('Harbor funded.', { exact: true })).toBeVisible();
+  await expect(orders.getByText(/Tentative dispatch|Partial update/)).toHaveCount(0);
+  await expect(orders.getByText('No orders queued')).toBeVisible();
+});

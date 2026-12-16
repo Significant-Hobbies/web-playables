@@ -4,6 +4,7 @@ import {
   extractJsonCandidate,
   normalizeEventType,
   parseAiTurnResponse,
+  readTurnDispatch,
   sanitizeAiPayload,
 } from '../turn-parser';
 
@@ -704,5 +705,69 @@ describe('game-state invariant — parse failures must NOT mutate prior state', 
     expect(parsed.updates).toEqual([]);
     const after = applyParsedUpdatesToState(before, parsed.updates);
     expect(after).toEqual(snapshot);
+  });
+});
+
+describe('readTurnDispatch', () => {
+  it('keeps narrative-only replies and all normalized update kinds', () => {
+    expect(readTurnDispatch({ message: 'Dispatch.' }, FALLBACK_YEAR)).toMatchObject({
+      message: 'Dispatch.',
+      updates: [],
+    });
+    const result = sanitizeAiPayload(
+      {
+        message: 'Approved.',
+        storySoFar: 'A port opened.',
+        storyDecision: { stepId: 'trade', achieved: true, evidence: 'Ships arrived.' },
+        updates: [
+          { type: 'owner', provinceName: 'Port', newOwnerId: 'player' },
+          { type: 'time', amount: 1 },
+          { type: 'event', description: 'Opened.', eventType: 'economy' },
+          { type: 'relation', nationA: 'A', nationB: 'B', relationType: 'friendly' },
+          { type: 'storyStep', stepId: 'trade', message: 'Delivered.' },
+        ],
+      },
+      FALLBACK_YEAR
+    );
+    expect(result.updates).toHaveLength(5);
+    expect(readTurnDispatch(result, FALLBACK_YEAR)).toEqual(result);
+  });
+
+  it('rejects missing dispatches and malformed containers without a fallback success', () => {
+    for (const body of [
+      null,
+      '<p>Oops</p>',
+      {},
+      { message: ' ' },
+      { message: 'Report', updates: {} },
+      { message: 'Report', updates: null },
+    ]) {
+      expect(readTurnDispatch(body, FALLBACK_YEAR)).toBeNull();
+    }
+  });
+
+  it('rejects a successful HTTP envelope carrying an error alongside a dispatch', () => {
+    const body = { message: 'Report ready.', error: 'Provider unavailable', updates: [] };
+    expect(readTurnDispatch(body, FALLBACK_YEAR)).toBeNull();
+  });
+
+  it('rejects every update if even one entry cannot safely be applied', () => {
+    const first = { type: 'event', description: 'Must not commit.' };
+    for (const invalid of [
+      null,
+      [],
+      1,
+      {},
+      { type: 'owner', provinceName: 3, newOwnerId: 'player' },
+      { type: 'event', description: {} },
+      { type: 'event', description: 'Invalid year', year: { toString: null } },
+      { type: 'time', amount: { toString: false } },
+      { type: 'relation', nationA: 'A' },
+      { type: 'storyStep' },
+    ]) {
+      expect(
+        readTurnDispatch({ message: 'Report', updates: [first, invalid] }, FALLBACK_YEAR)
+      ).toBeNull();
+    }
   });
 });
