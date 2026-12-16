@@ -733,6 +733,15 @@ describe('readTurnDispatch', () => {
     expect(readTurnDispatch(result, FALLBACK_YEAR)).toEqual(result);
   });
 
+  it('distinguishes clearing campaign memory from omitting a summary', () => {
+    const body = { message: '  Dispatch.  ', updates: [], storyDecision: null };
+    expect(readTurnDispatch(body, FALLBACK_YEAR)?.storySoFar).toBeUndefined();
+    for (const storySoFar of ['', '  ', '  A preserved summary.  ']) {
+      const reply = { ...body, storySoFar };
+      expect(readTurnDispatch(reply, FALLBACK_YEAR)).toStrictEqual(reply);
+    }
+  });
+
   it('rejects missing dispatches and malformed containers without a fallback success', () => {
     for (const body of [
       null,

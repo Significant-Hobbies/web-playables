@@ -201,7 +201,7 @@ export function sanitizeAiPayload(payload: unknown, fallbackYear: number): Sanit
  */
 export function readTurnDispatch(payload: unknown, fallbackYear: number): SanitizedTurn | null {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  const { message, updates = [], error } = payload as Record<string, unknown>;
+  const { message, updates = [], error, storySoFar } = payload as Record<string, unknown>;
   if (error) return null;
   if (typeof message !== 'string' || !message.trim() || !Array.isArray(updates)) return null;
 
@@ -213,7 +213,15 @@ export function readTurnDispatch(payload: unknown, fallbackYear: number): Saniti
       return null;
   }
   const dispatch = sanitizeAiPayload(payload, fallbackYear);
-  return dispatch.updates.length === updates.length ? dispatch : null;
+  if (dispatch.updates.length !== updates.length) return null;
+
+  // An explicit empty summary clears campaign memory. Omission carries it forward.
+  // Preserve both transport strings exactly after validating the updates.
+  return {
+    ...dispatch,
+    message,
+    storySoFar: typeof storySoFar === 'string' ? storySoFar : undefined,
+  };
 }
 
 /**
