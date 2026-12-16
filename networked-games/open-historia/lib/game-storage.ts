@@ -880,7 +880,7 @@ export async function resolveCampaignConflict(
 }
 
 // ---------------------------------------------------------------------------
-// Auto-save (debounced, async)
+// Auto-save (immediate guest turns, otherwise debounced)
 // ---------------------------------------------------------------------------
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -893,13 +893,21 @@ export function autoSave(
   delay: number = 2000,
   saveName: string = 'autosave',
   storySoFar?: string,
-  completedStepIds?: string[]
+  completedStepIds?: string[],
+  trigger: 'turn' | 'debounced' = 'debounced'
 ): void {
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
+  if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+  // A sign-in alone does not transfer ownership of a guest campaign.
+  const owner = _playingOwner;
+  if (trigger === 'turn' && owner === null) {
+    localSaveGame(gameState, gameConfig, logs, saveName, events, storySoFar, completedStepIds);
+    return;
   }
 
   autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    if (owner !== _playingOwner) return;
     saveGame(gameState, gameConfig, logs, saveName, events, storySoFar, completedStepIds).catch(
       (err) => {
         console.error('Auto-save failed:', err);

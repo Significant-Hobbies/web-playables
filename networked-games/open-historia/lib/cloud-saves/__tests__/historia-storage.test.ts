@@ -327,3 +327,103 @@ describe('Historia account compatibility', () => {
     );
   });
 });
+
+describe('guest turn checkpoints', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('replaces a queued guest save immediately and never replays its timer', async () => {
+    const client = await import('../../game-storage');
+    const stale = { ...state(), pendingOrders: ['already submitted'] };
+    client.autoSave(stale, config, [], [], 2000, 'campaign');
+    const write = vi.spyOn(localStorage, 'setItem');
+    const next = { ...state(), pendingOrders: ['next order'] };
+    client.autoSave(next, config, [], [], 2000, 'campaign', 'after', ['step'], 'turn');
+    expect(client.localLoadGame('campaign')).toMatchObject({
+      gameState: { pendingOrders: ['next order'] },
+      storySoFar: 'after',
+      completedStepIds: ['step'],
+    });
+    await vi.runAllTimersAsync();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('preserves the prior save when storage fills and cancels obsolete queued work', async () => {
+    const client = await import('../../game-storage');
+    client.localSaveGame(state(), config, [], 'keep');
+    const before = localStorage.getItem('open_historia_saves');
+    client.autoSave(state(2), config, [], [], 2000, 'keep');
+    vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(() =>
+      client.autoSave(state(3), config, [], [], 2000, 'keep', 'new', [], 'turn')
+    ).toThrow(/quota/i);
+    await vi.runAllTimersAsync();
+    expect(localStorage.getItem('open_historia_saves')).toBe(before);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a guest campaign local after sign-in, preserving a same-ID account save', async () => {
+    const client = await import('../../game-storage');
+    client.localSaveGame(state(12), config, [], 'same');
+    const accountCopy = localStorage.getItem('open_historia_saves') || '';
+    expect(accountCopy).toContain('same');
+    localStorage.removeItem('open_historia_saves');
+    client.setAuthenticated(true, 'alice');
+    const key = 'open_historia_saves:account:alice';
+    localStorage.setItem(key, accountCopy);
+    client.autoSave(state(), config, [], [], 2000, 'same', 'guest', [], 'turn');
+    expect(client.localLoadGame('same')?.storySoFar).toBe('guest');
+    await vi.runAllTimersAsync();
+    expect(localStorage.getItem(key)).toBe(accountCopy);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps account writes debounced and conditional, without saving to another owner', async () => {
+    const client = await import('../../game-storage');
+    const posts: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, init?: RequestInit) => {
+        if (path === '/api/player')
+          return Response.json({ user: { id: 'alice' }, csrfToken: 'fixture' });
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json({ reason: 'conflict' }, { status: 409 });
+      })
+    );
+    client.setAuthenticated(true, 'alice');
+    client.startAccountCampaign();
+    client.localSaveGame(state(), config, [], 'same');
+    const key = 'open_historia_saves:account:alice';
+    const [existing] = JSON.parse(localStorage.getItem(key) || '[]');
+    const base = { ...existing, cloudRevision: 7, cloudChecksum: 'b'.repeat(64) };
+    localStorage.setItem(key, JSON.stringify([base]));
+    client.autoSave(state(2), config, [], [], 2000, 'same', 'alice', [], 'turn');
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(client.localLoadGame('same')?.gameState.turn).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ expectedRevision: 7, expectedChecksum: base.cloudChecksum });
+    expect(client.getCampaignCloudStatus().phase).toBe('conflict');
+    client.autoSave(state(3), config, [], [], 2000, 'same', 'next', [], 'turn');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(posts).toHaveLength(1);
+    expect(client.getCampaignCloudStatus().phase).toBe('conflict');
+    client.autoSave(state(4), config, [], [], 2000, 'same', 'stale', [], 'turn');
+    client.setAuthenticated(true, 'bob');
+    client.startAccountCampaign();
+    await vi.runAllTimersAsync();
+    expect(posts).toHaveLength(1);
+    expect(localStorage.getItem('open_historia_saves:account:bob')).toBeNull();
+    expect(localStorage.getItem('open_historia_saves')).toBeNull();
+  });
+});

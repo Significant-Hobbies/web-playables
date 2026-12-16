@@ -56,6 +56,8 @@ export function useTurnProcessing(deps: {
 
   const [processingTurn, setProcessingTurn] = useState(false);
   const turnInFlight = useRef(false);
+  // A text-only turn may change neither the year nor the timeline.
+  const [committedTurns, setCommittedTurns] = useState(0);
   const [pendingOrders, setPendingOrders] = useState<string[]>([]);
   const [timeStep, setTimeStep] = useState('1m');
   const [customTime, setCustomTime] = useState('');
@@ -157,13 +159,21 @@ export function useTurnProcessing(deps: {
           return;
         }
 
+        // A proxy may return an HTML error page with HTTP 200. Do not
+        // checkpoint an empty result or consume the player's orders.
+        if (typeof data?.message !== 'string' || !data.message.trim()) {
+          recordLog(
+            'The Game Master returned no dispatch. No changes were applied — try again.',
+            'error'
+          );
+          return;
+        }
+
         // Commit time and consume only the submitted queue after a successful turn.
         let nextGameState = { ...gameState, turn: turnYear };
         setPendingOrders((prev) => prev.slice(submittedOrders));
 
-        if (data.message) {
-          recordLog(data.message, 'info', true);
-        }
+        recordLog(data.message, 'info', true);
 
         if (data.storyDecision?.achieved === false && data.storyDecision.evidence) {
           recordLog(`Objective pending: ${data.storyDecision.evidence}`);
@@ -338,6 +348,7 @@ export function useTurnProcessing(deps: {
             return next.length > 50 ? next.slice(-50) : next;
           });
         }
+        setCommittedTurns((previous) => previous + 1);
       } catch (err) {
         console.error(err);
         addLog('Communication with HQ lost (Network Error).', 'error');
@@ -386,6 +397,7 @@ export function useTurnProcessing(deps: {
   }, [gameState, gameConfig, processingTurn, timeStep, customTime, pendingOrders, processCommand]);
 
   return {
+    committedTurns,
     processingTurn,
     pendingOrders,
     setPendingOrders,
