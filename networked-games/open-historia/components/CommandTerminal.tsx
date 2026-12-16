@@ -76,7 +76,7 @@ export default function CommandTerminal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || processing) return;
+    if (!input.trim()) return;
 
     // Add to history
     const newHistory = [input, ...commandHistory.filter((cmd) => cmd !== input)].slice(0, 50);
@@ -327,7 +327,7 @@ export default function CommandTerminal({
           />
           <button
             type="submit"
-            disabled={!input.trim() || processing}
+            disabled={!input.trim()}
             className="rounded border border-amber-600 px-3 font-bold text-amber-300 hover:bg-amber-900/40 disabled:opacity-50"
           >
             Queue
