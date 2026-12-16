@@ -57,6 +57,27 @@ describe('public route discovery', () => {
     }
   });
 
+  it('explains guest play and limits timeline claims in public guides', () => {
+    const guideFor = (path: string) => {
+      const route = publicRoute(path);
+      if (!route) throw new Error(`Missing public route ${path}`);
+      return renderMarkdown(route);
+    };
+    const comparison = guideFor('/pax-historia-alternative');
+    const intro = comparison.split('### Plain-English')[0];
+    expect(intro).toContain('No account or API key required');
+    expect(intro).toContain('subject to availability and usage limits');
+    expect(intro).toMatch(
+      /Initialize Simulation[\s\S]*Orders[\s\S]*grain trade deal[\s\S]*Enter[\s\S]*Advance/
+    );
+    expect(intro).toContain(`(${PUBLIC_ORIGIN}/play)`);
+    for (const path of ['/', '/about', '/pax-historia-alternative']) {
+      const guide = guideFor(path);
+      expect(guide).toContain('earlier checkpoint with saved campaign memory');
+      expect(guide).not.toMatch(/Every turn is a snapshot|Rewind (?:to )?any/i);
+    }
+  });
+
   it('matches only exact public routes', () => {
     expect(publicRoute('/play')?.id).toBe('play');
     expect(publicRoute('/play/save-123')).toBeUndefined();

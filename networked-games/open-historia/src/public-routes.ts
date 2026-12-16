@@ -72,7 +72,7 @@ export const PUBLIC_ROUTES: ReadonlyArray<PublicRoute> = [
       },
       {
         heading: 'Rewind and branch',
-        body: 'Every turn becomes a timeline snapshot, so a player can revisit a prior decision and branch a new alternate history.',
+        body: 'Significant events create timeline checkpoints. Players can rewind to earlier checkpoints with saved campaign memory.',
       },
     ],
     schemaType: 'AboutPage',
@@ -103,22 +103,22 @@ export const PUBLIC_ROUTES: ReadonlyArray<PublicRoute> = [
     path: '/pax-historia-alternative',
     title: 'Pax Historia Alternative — Free, Open-Source AI Grand Strategy',
     description:
-      'Open Historia is a free, open-source, browser-playable alternative to Pax Historia: natural-language orders, 20+ scenarios, campaign memory, and no credit meter.',
+      'Play Open Historia free as a guest in your browser. Choose a nation and issue orders in plain English. Shared AI needs no account or API key and has usage limits.',
     heading: 'A free, open-source Pax Historia alternative',
     summary:
-      'Open Historia is an open-source AI grand-strategy experiment playable in the browser: command a nation in plain English, keep long-running campaign memory, and bring your own AI provider or play through the shared free gateway.',
+      'Play as a guest without an account or API key. Shared AI is subject to availability and usage limits. Guest campaigns save in your browser.',
     sections: [
       {
         heading: 'Why players look for alternatives',
-        body: 'Pax Historia is a hosted AI sandbox platform where scenario play runs through its own service. Open Historia takes the same idea in an open direction: MIT-licensed code, browser play with local saves, and your choice of AI provider — including a local model — instead of a metered credit system.',
+        body: 'Open Historia offers MIT-licensed code, browser play with local saves and a choice of AI provider. You can use a local model when self-hosting.',
       },
       {
         heading: 'What you get today',
-        body: 'Natural-language turns adjudicated by an AI Game Master, 20+ historical and alternate scenarios, a living world map, diplomacy threads, and a rewindable timeline that can branch into alternate histories. Cloud saves are optional and require sign-in.',
+        body: 'Choose a scenario and nation, then select Initialize Simulation. In Orders, type “Offer our neighbors a grain trade deal.” Press Enter to queue it, then select Advance. Significant events create checkpoints. Rewind requires an earlier checkpoint with saved campaign memory.',
       },
       {
         heading: 'Where it is honest about its limits',
-        body: 'Open Historia is a held experiment, not a polished platform: the map detail and campaign pacing are prototype-grade, and there is no multiplayer or community scenario marketplace yet.',
+        body: 'The map and campaign pacing are still experimental. Open Historia has no multiplayer or community scenario marketplace.',
       },
     ],
     schemaType: 'WebPage',

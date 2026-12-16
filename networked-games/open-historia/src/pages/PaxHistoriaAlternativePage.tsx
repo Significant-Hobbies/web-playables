@@ -4,7 +4,7 @@ const COMPARISON = [
   {
     label: 'Cost model',
     openHistoria:
-      'Free to play — bring your own AI provider key, a local model, or the shared free gateway. No credit meter.',
+      'Guest play is free. Shared AI has usage limits. If you use your own key, your provider may charge you.',
     theirs: 'Hosted platform where play runs through its own service.',
   },
   {
@@ -14,14 +14,13 @@ const COMPARISON = [
   },
   {
     label: 'Where it runs',
-    openHistoria:
-      'In the browser — nothing to install. Guests play with local saves; optional sign-in adds cloud saves.',
+    openHistoria: 'Play in your browser. Guests save locally. Sign in for cloud saves.',
     theirs: 'Hosted web and mobile apps.',
   },
   {
     label: 'How you play',
     openHistoria:
-      'Type orders in plain English; an AI Game Master adjudicates each turn into map, diplomacy, and timeline changes.',
+      'Give orders in plain English. The AI Game Master describes what happens and can change the map or diplomatic relations.',
     theirs: 'Create, share, and play community-built AI sandbox worlds.',
   },
 ];
@@ -29,7 +28,7 @@ const COMPARISON = [
 const PICKS = [
   {
     title: 'Plain-English grand strategy',
-    body: 'Raise an army, broker an alliance, fund a rebellion — type the order and the Game Master works out what happens on the map.',
+    body: 'Propose a treaty, improve a port or change trade policy. The AI Game Master tells you how the world responds.',
   },
   {
     title: '20+ scenarios',
@@ -37,34 +36,39 @@ const PICKS = [
   },
   {
     title: 'Rewindable timeline',
-    body: 'Every turn is a snapshot. Rewind to any decision and branch a new alternate history from there.',
+    body: 'Significant events create checkpoints. Rewind to an earlier checkpoint with saved campaign memory to try a different order.',
   },
 ];
 
 export default function PaxHistoriaAlternativePage() {
   return (
     <div className="h-screen overflow-y-auto bg-[#0B0F19] text-slate-200">
-      <header className="mx-auto max-w-5xl px-5 pt-16 pb-12 text-center sm:pt-24">
+      <header className="mx-auto max-w-5xl px-5 pt-10 pb-6 text-center sm:pt-20 sm:pb-10">
         <Link
           to="/"
           className="text-xs uppercase tracking-[0.2em] text-amber-500/80 hover:text-amber-400"
         >
           Open Historia
         </Link>
-        <h1 className="mx-auto mt-6 max-w-3xl text-balance text-4xl font-bold leading-tight tracking-tight text-amber-400 sm:text-5xl">
+        <h1 className="mx-auto mt-5 max-w-3xl text-balance text-4xl font-bold leading-tight tracking-tight text-amber-400 sm:text-5xl">
           A free, open-source Pax Historia alternative
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-7 text-slate-300 sm:text-lg">
-          If you like the idea of an AI-adjudicated alternate-history sandbox but want one you can
-          open in a browser, inspect, and run on your own AI provider — that&apos;s what Open
-          Historia is.
+        <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-7 text-slate-300 sm:text-lg">
+          Play free as a guest in your browser. No account or API key required. Shared AI is subject
+          to availability and usage limits.
         </p>
-        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <p className="mx-auto mt-5 max-w-xl text-pretty text-sm leading-6 text-slate-300 sm:text-base">
+          Choose a scenario and nation, then select <strong>Initialize Simulation</strong>. In{' '}
+          <strong>Orders</strong>, type{' '}
+          <span className="text-amber-300">“Offer our neighbors a grain trade deal.”</span> Press{' '}
+          <strong>Enter</strong> to queue it, then select <strong>Advance</strong>.
+        </p>
+        <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             to="/play"
             className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-amber-500 sm:w-auto"
           >
-            Play in the browser — free
+            Choose a scenario
           </Link>
           <a
             href="#compare"
@@ -92,7 +96,7 @@ export default function PaxHistoriaAlternativePage() {
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-center text-sm text-slate-400">
           Pax Historia is a polished hosted platform with a large community. Open Historia is a
-          smaller open-source experiment — the honest trade-offs:
+          smaller open-source experiment.
         </p>
         <div className="mt-8 overflow-hidden rounded-xl border border-slate-800">
           {COMPARISON.map((row, i) => (
@@ -113,16 +117,13 @@ export default function PaxHistoriaAlternativePage() {
       <section className="mx-auto max-w-3xl px-5 py-12">
         <h2 className="text-xl font-semibold text-amber-500">Where it&apos;s still behind</h2>
         <p className="mt-2 text-sm leading-7 text-slate-300">
-          Open Historia is a held experiment, not a finished platform. The map detail and campaign
-          pacing are prototype-grade, and there is no multiplayer or community scenario marketplace
-          yet. If you want the mature product, Pax Historia is it — if you want the open, hackable,
-          no-credits version to play with or build on, try this one.
+          The map and campaign pacing are still experimental. Open Historia has no multiplayer or
+          community scenario marketplace.
         </p>
-        <h2 className="mt-8 text-xl font-semibold text-amber-500">Your keys, your provider</h2>
+        <h2 className="mt-8 text-xl font-semibold text-amber-500">AI options</h2>
         <p className="mt-2 text-sm leading-7 text-slate-300">
-          Pick Anthropic Claude, OpenAI, Google Gemini, DeepSeek, a local OpenAI-compatible model,
-          or the shared free gateway on setup. Provider keys stay in your session and go only to the
-          provider you chose.
+          Choose <strong>Free AI (No Key)</strong> during setup to use the shared service. You can
+          also supply your own provider key or use a local model when self-hosting.
         </p>
       </section>
 

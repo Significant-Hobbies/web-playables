@@ -11,7 +11,7 @@
 - [Play Open Historia — AI Grand Strategy](https://historia.aliveville.com/play.md): Choose a scenario and command a civilization with natural-language orders in Open Historia.
 - [About Open Historia — AI as the Rules Engine](https://historia.aliveville.com/about.md): Learn how Open Historia combines natural-language strategy, an AI rules engine, and rewindable timelines.
 - [Privacy — Open Historia](https://historia.aliveville.com/privacy.md): How Open Historia handles sign-in identity, private saves, provider requests, and deletion.
-- [Pax Historia Alternative — Free, Open-Source AI Grand Strategy](https://historia.aliveville.com/pax-historia-alternative.md): Open Historia is a free, open-source, browser-playable alternative to Pax Historia: natural-language orders, 20+ scenarios, campaign memory, and no credit meter.
+- [Pax Historia Alternative — Free, Open-Source AI Grand Strategy](https://historia.aliveville.com/pax-historia-alternative.md): Play Open Historia free as a guest in your browser. Choose a nation and issue orders in plain English. Shared AI needs no account or API key and has usage limits.
 
 ## Machine-readable
 

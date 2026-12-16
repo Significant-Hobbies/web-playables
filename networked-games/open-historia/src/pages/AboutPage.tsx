@@ -11,7 +11,7 @@ const FEATURES = [
   },
   {
     title: 'Rewind and branch history',
-    body: 'Every turn is a snapshot on the timeline. Rewind to any prior point and branch a new alternate history from there — your choices are never final.',
+    body: 'Significant events create timeline checkpoints. Rewind to an earlier checkpoint with saved campaign memory to try another path.',
   },
 ];
 
@@ -19,7 +19,7 @@ const STEPS = [
   {
     n: '01',
     title: 'Pick a scenario',
-    body: 'Start from a historical, modern, alternate, or fictional preset — or write your own. Choose the nation you command and an AI provider.',
+    body: 'Start from a historical, modern, alternate, or fictional preset — or write your own. Choose a nation and select Free AI (No Key) to play as a guest.',
   },
   {
     n: '02',
@@ -29,7 +29,7 @@ const STEPS = [
   {
     n: '03',
     title: 'Watch history unfold',
-    body: 'The world map and diplomacy threads update live. Rewind any turn, branch a new timeline, and save your game to the cloud when signed in.',
+    body: 'Read the response, check the map and follow changing relations. Sign in if you want cloud saves.',
   },
 ];
 
@@ -66,7 +66,7 @@ export default function AboutPage() {
           </a>
         </div>
         <p className="mt-4 text-xs text-slate-500">
-          No account required. Bring your own AI key, or run a local model.
+          No account or API key required. Shared AI is subject to availability and usage limits.
         </p>
       </header>
 
@@ -99,18 +99,17 @@ export default function AboutPage() {
       <section className="mx-auto max-w-3xl px-5 py-12">
         <h2 className="text-xl font-semibold text-amber-500">Pluggable AI</h2>
         <p className="mt-2 text-sm leading-7 text-slate-300">
-          Pick a provider on game setup — Anthropic Claude, OpenAI, Google Gemini, DeepSeek, or a
-          local OpenAI-compatible endpoint. Your API key stays in your session and is sent only to
-          the provider you chose.
+          Choose the shared free AI option or supply your own provider key. Your provider may charge
+          for requests. You can also use a local model when self-hosting.
         </p>
 
         <h2 className="mt-8 text-xl font-semibold text-amber-500">
           Saves &amp; alternate timelines
         </h2>
         <p className="mt-2 text-sm leading-7 text-slate-300">
-          Cloud save when signed in; rewind to any prior turn and branch a new timeline from there.
-          Saves serialize only province ownership, so the format survives changes to the underlying
-          map data.
+          Guest campaigns save in your browser. Sign in for cloud saves. The timeline keeps up to 50
+          checkpoints. You can inspect older checkpoints without saved campaign memory, but you can
+          only rewind to one that includes it.
         </p>
 
         <h2 className="mt-8 text-xl font-semibold text-amber-500">What it isn&apos;t</h2>
