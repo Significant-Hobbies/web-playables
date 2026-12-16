@@ -8,6 +8,9 @@ import type { AdvisorMessage } from '@/lib/types';
 
 interface AdvisorProps {
   messages: AdvisorMessage[];
+  input: string;
+  onInputChange: (value: string) => void;
+  failedQuestion: string;
   onAskAdvisor: (question: string) => void;
   processing: boolean;
   playerNation: string;
@@ -120,6 +123,9 @@ function formatTime(ts: number): string {
 
 export default function Advisor({
   messages,
+  input,
+  onInputChange,
+  failedQuestion,
   onAskAdvisor,
   processing,
   playerNation,
@@ -127,7 +133,6 @@ export default function Advisor({
 }: AdvisorProps) {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
-  const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -150,7 +155,6 @@ export default function Advisor({
     const trimmed = input.trim();
     if (!trimmed || processing) return;
     onAskAdvisor(trimmed);
-    setInput('');
   }, [input, processing, onAskAdvisor]);
 
   const handleKeyDown = useCallback(
@@ -388,11 +392,26 @@ export default function Advisor({
 
           {/* Input area */}
           <div className="border-t border-slate-700/60 px-3 py-2 shrink-0">
+            {failedQuestion && (
+              <div className="flex items-center justify-between gap-2 mb-2 text-xs text-amber-300">
+                <span role="alert">
+                  No advice received.
+                  {failedQuestion !== input.trim() && <> {failedQuestion}</>}
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded border border-amber-600/60 px-3 py-2 hover:bg-amber-900/30"
+                  onClick={() => onAskAdvisor(failedQuestion)}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             <div className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => onInputChange(e.target.value)}
                 onKeyDown={handleKeyDown}
                 disabled={processing}
                 rows={1}

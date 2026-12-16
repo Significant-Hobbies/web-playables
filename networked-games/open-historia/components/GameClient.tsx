@@ -682,6 +682,9 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
         <CampaignPanel name="Advisor" open={panel === 'Advisor'} onClose={closePanel}>
           <Advisor
             messages={advisor.advisorMessages}
+            input={advisor.draft}
+            onInputChange={advisor.editDraft}
+            failedQuestion={advisor.failedQuestion}
             onAskAdvisor={advisor.handleAskAdvisor}
             processing={advisor.processingAdvisor}
             playerNation={gameState.players['player'].name}
