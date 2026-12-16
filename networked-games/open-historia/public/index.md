@@ -44,7 +44,7 @@ III
 
 ### Alternate history
 
-Rewind to an earlier turn and create a new branch. The Game Master rolls the world forward from your changed decision.
+Significant events create checkpoints. Rewind to an earlier checkpoint with saved campaign memory to try a different order.
 
 ·  LAUNCH  ·
 

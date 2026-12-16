@@ -2,7 +2,7 @@
 
 > Play an experimental AI grand-strategy game with natural-language orders, persistent campaign memory, and 20+ scenarios.
 
-Generated: 2026-12-15
+Generated: 2026-12-16
 
 ---
 <!-- source: https://historia.aliveville.com/ -->
@@ -52,7 +52,7 @@ III
 
 ### Alternate history
 
-Rewind to an earlier turn and create a new branch. The Game Master rolls the world forward from your changed decision.
+Significant events create checkpoints. Rewind to an earlier checkpoint with saved campaign memory to try a different order.
 
 ·  LAUNCH  ·
 
@@ -101,7 +101,7 @@ Open Historia is an open-source AI grand-strategy game. You command a civilizati
 
 [Play now — free](https://historia.aliveville.com/play)[How it works](https://historia.aliveville.com/about#how)
 
-No account required. Bring your own AI key, or run a local model.
+No account or API key required. Shared AI is subject to availability and usage limits.
 
 ### Natural-language command
 
@@ -113,23 +113,23 @@ There is no hard combat math. A large language model adjudicates every turn, ret
 
 ### Rewind and branch history
 
-Every turn is a snapshot on the timeline. Rewind to any prior point and branch a new alternate history from there — your choices are never final.
+Significant events create timeline checkpoints. Rewind to an earlier checkpoint with saved campaign memory to try another path.
 
 ## How a game works
 
-- 01 ### Pick a scenario Start from a historical, modern, alternate, or fictional preset — or write your own. Choose the nation you command and an AI provider.
+- 01 ### Pick a scenario Start from a historical, modern, alternate, or fictional preset — or write your own. Choose a nation and select Free AI (No Key) to play as a guest.
 
 - 02 ### Issue your orders Queue commands in plain English and advance time. The Game Master returns the consequences: territory changes, events, and shifting relations.
 
-- 03 ### Watch history unfold The world map and diplomacy threads update live. Rewind any turn, branch a new timeline, and save your game to the cloud when signed in.
+- 03 ### Watch history unfold Read the response, check the map and follow changing relations. Sign in if you want cloud saves.
 
 ## Pluggable AI
 
-Pick a provider on game setup — Anthropic Claude, OpenAI, Google Gemini, DeepSeek, or a local OpenAI-compatible endpoint. Your API key stays in your session and is sent only to the provider you chose.
+Choose the shared free AI option or supply your own provider key. Your provider may charge for requests. You can also use a local model when self-hosting.
 
 ## Saves & alternate timelines
 
-Cloud save when signed in; rewind to any prior turn and branch a new timeline from there. Saves serialize only province ownership, so the format survives changes to the underlying map data.
+Guest campaigns save in your browser. Sign in for cloud saves. The timeline keeps up to 50 checkpoints. You can inspect older checkpoints without saved campaign memory, but you can only rewind to one that includes it.
 
 ## What it isn't
 
@@ -193,7 +193,7 @@ Delete individual saves from the timeline panel, or revoke the Google OAuth gran
 <!-- source: https://historia.aliveville.com/pax-historia-alternative -->
 # A free, open-source Pax Historia alternative
 
-> Open Historia is a free, open-source, browser-playable alternative to Pax Historia: natural-language orders, 20+ scenarios, campaign memory, and no credit meter.
+> Play Open Historia free as a guest in your browser. Choose a nation and issue orders in plain English. Shared AI needs no account or API key and has usage limits.
 
 Canonical: https://historia.aliveville.com/pax-historia-alternative
 
@@ -201,13 +201,15 @@ Canonical: https://historia.aliveville.com/pax-historia-alternative
 
 # A free, open-source Pax Historia alternative
 
-If you like the idea of an AI-adjudicated alternate-history sandbox but want one you can open in a browser, inspect, and run on your own AI provider — that's what Open Historia is.
+Play free as a guest in your browser. No account or API key required. Shared AI is subject to availability and usage limits.
 
-[Play in the browser — free](https://historia.aliveville.com/play)[Compare](https://historia.aliveville.com/pax-historia-alternative#compare)
+Choose a scenario and nation, then select **Initialize Simulation**. In **Orders**, type “Offer our neighbors a grain trade deal.” Press **Enter** to queue it, then select **Advance**.
+
+[Choose a scenario](https://historia.aliveville.com/play)[Compare](https://historia.aliveville.com/pax-historia-alternative#compare)
 
 ### Plain-English grand strategy
 
-Raise an army, broker an alliance, fund a rebellion — type the order and the Game Master works out what happens on the map.
+Propose a treaty, improve a port or change trade policy. The AI Game Master tells you how the world responds.
 
 ### 20+ scenarios
 
@@ -215,15 +217,15 @@ Historical, modern, alternate-history, and fictional presets — pick a nation a
 
 ### Rewindable timeline
 
-Every turn is a snapshot. Rewind to any decision and branch a new alternate history from there.
+Significant events create checkpoints. Rewind to an earlier checkpoint with saved campaign memory to try a different order.
 
 ## Open Historia vs. Pax Historia
 
-Pax Historia is a polished hosted platform with a large community. Open Historia is a smaller open-source experiment — the honest trade-offs:
+Pax Historia is a polished hosted platform with a large community. Open Historia is a smaller open-source experiment.
 
 Cost model
 
-Free to play — bring your own AI provider key, a local model, or the shared free gateway. No credit meter.
+Guest play is free. Shared AI has usage limits. If you use your own key, your provider may charge you.
 
 Hosted platform where play runs through its own service.
 
@@ -235,23 +237,23 @@ Closed-source platform.
 
 Where it runs
 
-In the browser — nothing to install. Guests play with local saves; optional sign-in adds cloud saves.
+Play in your browser. Guests save locally. Sign in for cloud saves.
 
 Hosted web and mobile apps.
 
 How you play
 
-Type orders in plain English; an AI Game Master adjudicates each turn into map, diplomacy, and timeline changes.
+Give orders in plain English. The AI Game Master describes what happens and can change the map or diplomatic relations.
 
 Create, share, and play community-built AI sandbox worlds.
 
 ## Where it's still behind
 
-Open Historia is a held experiment, not a finished platform. The map detail and campaign pacing are prototype-grade, and there is no multiplayer or community scenario marketplace yet. If you want the mature product, Pax Historia is it — if you want the open, hackable, no-credits version to play with or build on, try this one.
+The map and campaign pacing are still experimental. Open Historia has no multiplayer or community scenario marketplace.
 
-## Your keys, your provider
+## AI options
 
-Pick Anthropic Claude, OpenAI, Google Gemini, DeepSeek, a local OpenAI-compatible model, or the shared free gateway on setup. Provider keys stay in your session and go only to the provider you chose.
+Choose **Free AI (No Key)** during setup to use the shared service. You can also supply your own provider key or use a local model when self-hosting.
 
 ## Start an alternate history
 
