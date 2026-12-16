@@ -328,6 +328,78 @@ test('PostHog before_send sanitizes generated play-route metadata', async ({ pag
   );
 });
 
+test('Advance requires an explicit queue in Orders and Menu without discarding drafts', async ({
+  page,
+  browserName,
+}) => {
+  const commands: string[] = [];
+  await page.route('**/api/turn', async (route) => {
+    commands.push(route.request().postDataJSON().command);
+    await route.fulfill({ json: { message: 'Trade report received.', updates: [] } });
+  });
+  await startCampaign(page);
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  const queue = page.getByRole('button', { name: 'Queue', exact: true });
+  const advance = page.getByRole('button', { name: /^advance$/i });
+  const first = 'Offer our neighbors a grain trade deal.';
+  await expect(queue).toBeDisabled();
+  await input.fill(first);
+  await advance.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(first);
+  await expect(input).toHaveAccessibleDescription(/Queue or erase/);
+  // iOS WebKit can skip buttons during native Tab navigation. Neither direction
+  // may be cancelled by the input, even when the browser chooses another target.
+  for (const shiftKey of [false, true]) {
+    const allowed = await input.evaluate(
+      (el, shiftKey) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+        ),
+      shiftKey
+    );
+    expect(allowed).toBe(true);
+  }
+  if (browserName === 'chromium') {
+    await input.press('Tab');
+    await expect(queue).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(input).toBeFocused();
+  }
+  await queue.click();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await expect(page.getByText('1 order queued')).toBeVisible();
+
+  const second = 'Expand the port.';
+  await input.fill(second);
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue(first);
+  await input.press('ArrowDown');
+  await expect(input).toHaveValue(second);
+  await showPanel(page, 'Menu');
+  await advance.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(second);
+  await input.press('Enter');
+  await expect(page.getByText('2 orders queued')).toBeVisible();
+  expect(commands).toEqual([]);
+  await advance.click();
+  await expect(page.getByText('No orders queued')).toBeVisible();
+  expect(commands).toEqual([`ORDERS:\n1. ${first}\n2. ${second}\n\nThen Advance time by 1m.`]);
+
+  await input.press('ArrowDown');
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(input).toHaveValue('Send trade offer to');
+  await input.fill('  ');
+  await expect(queue).toBeDisabled();
+  await input.press('Enter');
+  await advance.click();
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[1]).toMatch(/^No new orders\./);
+});
+
 test('failed turn retains orders and year; retry commits once and save reloads', async ({
   page,
 }) => {

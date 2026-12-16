@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { LogEntry } from '@/lib/game-storage';
 
 interface CommandTerminalProps {
+  inputRef: React.RefObject<HTMLInputElement | null>;
   logs: LogEntry[];
   onCommand: (cmd: string) => void;
   processing?: boolean;
@@ -33,12 +35,18 @@ function loadCommandHistory(): string[] {
   }
 }
 
-export default function CommandTerminal({ logs, onCommand, processing }: CommandTerminalProps) {
+export default function CommandTerminal({
+  inputRef,
+  logs,
+  onCommand,
+  processing,
+}: CommandTerminalProps) {
   const [input, setInput] = useState('');
   const [commandHistory, setCommandHistory] = useState<string[]>(() => loadCommandHistory());
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
+  const draftBeforeHistory = useRef('');
   const logViewportRef = useRef<HTMLDivElement>(null);
   const prevLogCountRef = useRef(logs.length);
 
@@ -59,9 +67,16 @@ export default function CommandTerminal({ logs, onCommand, processing }: Command
     return COMMAND_SUGGESTIONS.filter((cmd) => cmd.toLowerCase().includes(input.toLowerCase()));
   }, [input]);
 
+  const suggestionRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (showSuggestions && selectedSuggestionIndex >= 0) {
+      suggestionRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [showSuggestions, selectedSuggestionIndex]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() || processing) return;
 
     // Add to history
     const newHistory = [input, ...commandHistory.filter((cmd) => cmd !== input)].slice(0, 50);
@@ -73,73 +88,50 @@ export default function CommandTerminal({ logs, onCommand, processing }: Command
     }
 
     onCommand(input);
+    inputRef.current?.focus();
     setInput('');
     setHistoryIndex(-1);
     setShowSuggestions(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // Tab always opens/cycles suggestions — prevent browser focus switch
+    if (e.nativeEvent.isComposing) return;
+    const suggesting = showSuggestions && filteredSuggestions.length > 0;
     if (e.key === 'Tab') {
-      e.preventDefault();
-      if (!showSuggestions || filteredSuggestions.length === 0) {
-        // Open suggestions and select the first one
-        setShowSuggestions(true);
-        setSelectedSuggestionIndex(0);
-      } else if (e.shiftKey) {
-        setSelectedSuggestionIndex((prev) =>
-          prev === 0 ? filteredSuggestions.length - 1 : prev - 1
-        );
-      } else {
-        setSelectedSuggestionIndex((prev) => (prev + 1) % filteredSuggestions.length);
-      }
+      setShowSuggestions(false);
       return;
     }
-
-    // Enter accepts a highlighted suggestion, or submits the form
-    if (e.key === 'Enter' && showSuggestions && filteredSuggestions.length > 0) {
+    if (e.key === 'Escape' && suggesting) {
+      e.preventDefault();
+      setShowSuggestions(false);
+      return;
+    }
+    if (e.key === 'Enter' && suggesting && selectedSuggestionIndex >= 0) {
       e.preventDefault();
       setInput(filteredSuggestions[selectedSuggestionIndex]);
+      setHistoryIndex(-1);
       setShowSuggestions(false);
       return;
     }
-
-    // Escape closes suggestions
-    if (e.key === 'Escape') {
-      setShowSuggestions(false);
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const up = e.key === 'ArrowUp';
+    if (suggesting || (!up && !input && historyIndex < 0)) {
+      const count = filteredSuggestions.length;
+      setShowSuggestions(true);
+      setSelectedSuggestionIndex((prev) =>
+        !suggesting ? 0 : up && prev <= 0 ? count - 1 : (prev + (up ? -1 : 1)) % count
+      );
       return;
     }
 
-    // Navigate command history
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (showSuggestions && filteredSuggestions.length > 0) {
-        setSelectedSuggestionIndex((prev) =>
-          prev === 0 ? filteredSuggestions.length - 1 : prev - 1
-        );
-      } else {
-        if (commandHistory.length === 0) return;
-        const newIndex = Math.min(historyIndex + 1, commandHistory.length - 1);
-        setHistoryIndex(newIndex);
-        setInput(commandHistory[newIndex]);
-        setShowSuggestions(false);
-      }
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (showSuggestions && filteredSuggestions.length > 0) {
-        setSelectedSuggestionIndex((prev) => (prev + 1) % filteredSuggestions.length);
-      } else {
-        if (historyIndex <= 0) {
-          setHistoryIndex(-1);
-          setInput('');
-        } else {
-          const newIndex = historyIndex - 1;
-          setHistoryIndex(newIndex);
-          setInput(commandHistory[newIndex]);
-        }
-        setShowSuggestions(false);
-      }
-    }
+    // Restore the unfinished order when returning from command history.
+    if (up && historyIndex === -1) draftBeforeHistory.current = input;
+    if (!up && historyIndex === -1) return;
+    const next = up ? Math.min(historyIndex + 1, commandHistory.length - 1) : historyIndex - 1;
+    setHistoryIndex(next);
+    setInput(next < 0 ? draftBeforeHistory.current : commandHistory[next]);
+    setShowSuggestions(false);
   };
 
   return (
@@ -283,46 +275,71 @@ export default function CommandTerminal({ logs, onCommand, processing }: Command
         )}
       </div>
 
-      {/* Suggestions Dropdown */}
-      {showSuggestions && filteredSuggestions.length > 0 && (
-        <div className="absolute bottom-12 left-2 right-2 w-auto bg-slate-900/95 border border-slate-700 rounded-lg shadow-xl backdrop-blur-md max-h-48 overflow-y-auto">
-          {filteredSuggestions.map((suggestion, idx) => (
-            <button
-              type="button"
-              key={suggestion}
-              className={`w-full text-left px-4 py-2 cursor-pointer transition-colors ${
-                idx === selectedSuggestionIndex
-                  ? 'bg-amber-700/50 text-amber-200'
-                  : 'text-slate-300 hover:bg-slate-800'
-              }`}
-              onClick={() => {
-                setInput(suggestion);
-                setShowSuggestions(false);
-              }}
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Input Area */}
-      <form onSubmit={handleSubmit} className="border-t border-slate-800 p-2 bg-slate-900/50">
+      <form
+        onSubmit={handleSubmit}
+        className="relative border-t border-slate-800 p-2 bg-slate-900/50"
+      >
+        {/* Suggestions Dropdown */}
+        {showSuggestions && filteredSuggestions.length > 0 && (
+          <div className="absolute bottom-full left-2 right-2 w-auto bg-slate-900/95 border border-slate-700 rounded-lg shadow-xl backdrop-blur-md max-h-48 overflow-y-auto">
+            {filteredSuggestions.map((suggestion, idx) => (
+              <button
+                type="button"
+                key={suggestion}
+                ref={idx === selectedSuggestionIndex ? suggestionRef : undefined}
+                tabIndex={-1}
+                className={`w-full text-left px-4 py-2 cursor-pointer transition-colors ${
+                  idx === selectedSuggestionIndex
+                    ? 'bg-amber-700/50 text-amber-200'
+                    : 'text-slate-300 hover:bg-slate-800'
+                }`}
+                onClick={() => {
+                  setInput(suggestion);
+                  setHistoryIndex(-1);
+                  inputRef.current?.focus();
+                  setShowSuggestions(false);
+                }}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <span className="text-amber-500 font-bold animate-pulse">&gt;</span>
           <input
+            ref={inputRef}
+            aria-label="Enter orders"
+            aria-describedby="order-hint"
             type="text"
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
-              setShowSuggestions(true);
-              setSelectedSuggestionIndex(0);
+              setHistoryIndex(-1);
+              setShowSuggestions(Boolean(e.target.value.trim()));
+              setSelectedSuggestionIndex(-1);
             }}
             onKeyDown={handleKeyDown}
-            className="flex-1 bg-transparent border-none outline-none text-slate-200 placeholder-slate-600 focus:ring-0"
-            placeholder="Enter orders (↑↓ history, Tab suggestions, Enter send)"
+            className="min-w-0 flex-1 bg-transparent border-none text-slate-200 placeholder-slate-400"
+            placeholder="Enter orders"
           />
+          <button
+            type="submit"
+            disabled={!input.trim() || processing}
+            className="rounded border border-amber-600 px-3 font-bold text-amber-300 hover:bg-amber-900/40 disabled:opacity-50"
+          >
+            Queue
+          </button>
         </div>
+        <p id="order-hint" role="status" className="mt-2 text-xs text-slate-300">
+          {showSuggestions && selectedSuggestionIndex >= 0
+            ? `Enter to use “${filteredSuggestions[selectedSuggestionIndex]}”.`
+            : input.trim()
+              ? 'Queue or erase before advancing.'
+              : '↑ History · ↓ Suggestions · Enter queues'}
+        </p>
       </form>
     </div>
   );
