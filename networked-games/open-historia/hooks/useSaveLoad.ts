@@ -51,12 +51,34 @@ export function useSaveLoad(deps: {
     }
   }, [initialGameIdLoaded]);
 
+  const continueCopy = useCallback(
+    (id: string) => {
+      setCurrentGameId(id);
+      window.history.replaceState(null, '', `/play/${encodeURIComponent(id)}`);
+      addLog(
+        'Another tab changed this campaign. Your progress is saved in a separate copy.',
+        'info'
+      );
+      void refreshSavedGames();
+    },
+    [addLog, refreshSavedGames]
+  );
+
   const handleSaveGame = useCallback(async () => {
     if (!gameState || !gameConfig) return false;
     try {
       const id = currentGameId || uid();
-      await saveGame(gameState, gameConfig, logs, id, events, storySoFar, completedStepIds);
-      if (!currentGameId) {
+      const savedId = await saveGame(
+        gameState,
+        gameConfig,
+        logs,
+        id,
+        events,
+        storySoFar,
+        completedStepIds
+      );
+      if (savedId !== id) continueCopy(savedId);
+      else if (!currentGameId) {
         setCurrentGameId(id);
         window.history.replaceState(null, '', `/play/${encodeURIComponent(id)}`);
       }
@@ -79,6 +101,7 @@ export function useSaveLoad(deps: {
     storySoFar,
     completedStepIds,
     currentGameId,
+    continueCopy,
     refreshSavedGames,
     addLog,
   ]);
@@ -119,7 +142,8 @@ export function useSaveLoad(deps: {
         currentGameId || 'autosave',
         storySoFar,
         completedStepIds,
-        committed && currentGameId ? 'turn' : 'debounced'
+        committed && currentGameId ? 'turn' : 'debounced',
+        continueCopy
       );
     } catch {
       // Recording this once also schedules a normal retry with the latest state.
@@ -134,6 +158,7 @@ export function useSaveLoad(deps: {
     logs,
     events,
     currentGameId,
+    continueCopy,
     storySoFar,
     completedStepIds,
     committedTurns,

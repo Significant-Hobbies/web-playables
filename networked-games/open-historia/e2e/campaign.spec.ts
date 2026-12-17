@@ -932,3 +932,39 @@ test('malformed updates never consume an order, advance time or leak into a retr
   await expect(orders.getByText(/Tentative dispatch|Partial update/)).toHaveCount(0);
   await expect(orders.getByText('No orders queued')).toBeVisible();
 });
+
+test('a stale guest tab keeps the newer dispatch and continues from a separate URL', async ({
+  page,
+}) => {
+  await startCampaign(page);
+  await saveCampaign(page);
+  const original = page.url();
+  await page.evaluate(() => {
+    const key = 'open_historia_saves';
+    const saves = JSON.parse(localStorage.getItem(key) || '[]');
+    const current = saves.find(
+      (s: { id: string }) => s.id === decodeURIComponent(location.pathname.split('/').pop() || '')
+    );
+    current.storySoFar = 'The other tab approved a new port.';
+    current.guestRevision = 'other-tab';
+    localStorage.setItem(key, JSON.stringify(saves));
+  });
+  const input = page.getByRole('textbox', { name: /Enter orders/ });
+  await input.fill('Survey the old port');
+  await input.press('Enter');
+  await expect(page.getByText(/saved in a separate copy/)).toBeVisible({ timeout: 10000 });
+  expect(page.url()).not.toBe(original);
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(page.getByText('1 order queued')).toBeVisible();
+  await page.goto(original);
+  await showPanel(page, 'Orders');
+  await expect(page.getByText('No orders queued')).toBeVisible();
+  const story = await page.evaluate(() => {
+    const saves = JSON.parse(localStorage.getItem('open_historia_saves') || '[]');
+    return saves.find(
+      (s: { id: string }) => s.id === decodeURIComponent(location.pathname.split('/').pop() || '')
+    )?.storySoFar;
+  });
+  expect(story).toBe('The other tab approved a new port.');
+});

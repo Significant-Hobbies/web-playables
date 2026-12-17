@@ -427,3 +427,74 @@ describe('guest turn checkpoints', () => {
     expect(localStorage.getItem('open_historia_saves')).toBeNull();
   });
 });
+
+describe('guest writes from an older tab', () => {
+  async function tabs() {
+    const first = await import('../../game-storage');
+    first.localSaveGame(state(), config, [], 'campaign');
+    vi.resetModules();
+    const second = await import('../../game-storage');
+    await second.loadGame('campaign');
+    first.localSaveGame(state(2), config, [], 'campaign', [], 'new dispatch');
+    return { first, second };
+  }
+
+  it('keeps both campaigns on manual save, including same-millisecond updates', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(123456);
+    try {
+      const { second } = await tabs();
+      second.localListSavedGames();
+      const copy = await second.saveGame(state(), config, [], 'campaign', [], 'older tab');
+      expect(copy).not.toBe('campaign');
+      expect(second.localLoadGame('campaign')?.storySoFar).toBe('new dispatch');
+      expect(second.localLoadGame(copy)?.storySoFar).toBe('older tab');
+      expect(await second.saveGame(state(3), config, [], copy)).toBe(copy);
+      expect(second.localListSavedGames()).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each(['turn', 'debounced'] as const)('moves a stale %s checkpoint to a copy', async (kind) => {
+    vi.useFakeTimers();
+    try {
+      const { second } = await tabs();
+      const fork = vi.fn();
+      second.autoSave(state(), config, [], [], 2000, 'campaign', 'old', [], kind, fork);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(second.localLoadGame('campaign')?.storySoFar).toBe('new dispatch');
+      expect(fork).toHaveBeenCalledOnce();
+      expect(second.localLoadGame(fork.mock.calls[0][0])?.storySoFar).toBe('old');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('does not fork on a restore notice or advance the base when exporting', async () => {
+  vi.useFakeTimers();
+  try {
+    const first = await import('../../game-storage');
+    first.localSaveGame(state(), config, [], 'playing');
+    vi.resetModules();
+    const other = await import('../../game-storage');
+    await other.loadGame('playing');
+    first.localSaveGame(state(3), config, [], 'playing');
+    const before = localStorage.getItem('open_historia_saves');
+    await other.loadGame('playing', 'export');
+    other.autoSave(
+      state(),
+      config,
+      [{ id: 'notice', type: 'success', text: 'Resumed' }],
+      [],
+      2000,
+      'playing'
+    );
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(localStorage.getItem('open_historia_saves')).toBe(before);
+    expect(await other.saveGame(state(), config, [], 'playing')).not.toBe('playing');
+    expect(first.localLoadGame('playing')?.gameState.turn).toBe(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
