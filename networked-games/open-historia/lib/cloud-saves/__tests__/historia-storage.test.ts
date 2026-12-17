@@ -498,3 +498,20 @@ it('does not fork on a restore notice or advance the base when exporting', async
     vi.useRealTimers();
   }
 });
+
+it('preserves a guest campaign updated by a tab without revision markers', async () => {
+  const client = await import('../../game-storage');
+  const key = 'open_historia_saves';
+  client.localSaveGame(state(), config, [], 'legacy');
+  const [legacy] = JSON.parse(localStorage.getItem(key) || '[]');
+  delete legacy.guestRevision;
+  localStorage.setItem(key, JSON.stringify([legacy]));
+  await client.loadGame('legacy');
+  legacy.timestamp += 100;
+  legacy.storySoFar = 'A new dispatch from an older client';
+  localStorage.setItem(key, JSON.stringify([legacy]));
+  const copy = await client.saveGame(state(), config, [], 'legacy', [], 'My orders');
+  expect(copy).not.toBe('legacy');
+  expect(client.localLoadGame('legacy')?.storySoFar).toBe(legacy.storySoFar);
+  expect(client.localLoadGame(copy)?.storySoFar).toBe('My orders');
+});
