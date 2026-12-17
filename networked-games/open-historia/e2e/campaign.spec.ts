@@ -886,3 +886,44 @@ test('rewind waits for a pending advisor response before restoring context', asy
   );
   expect(state.advisorHistory).toEqual([]);
 });
+
+test('Orders shows the beginning of a long dispatch and follows later feedback', async ({
+  page,
+}) => {
+  let replies = 0;
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({
+      json: {
+        message:
+          ++replies === 1
+            ? 'Harbor grant approved. ' + 'Rail deliveries begin next month. '.repeat(55)
+            : 'The council accepts.',
+        updates: [],
+      },
+    })
+  );
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const input = panel.getByRole('textbox', { name: /Enter orders/ });
+  const advance = panel.getByRole('button', { name: /^advance$/i });
+  await input.fill('Fund the harbor.');
+  await input.press('Enter');
+  await advance.click();
+  const dispatch = panel.getByText(/^Harbor grant approved/);
+  await expect(dispatch).toBeVisible();
+  await expect
+    .poll(() =>
+      dispatch.evaluate((entry) => {
+        const frame = entry.parentElement!.getBoundingClientRect();
+        const box = entry.getBoundingClientRect();
+        return box.height > frame.height && box.top >= frame.top && box.top < frame.top + 32;
+      })
+    )
+    .toBe(true);
+  await input.fill('Send a new proposal.');
+  await input.press('Enter');
+  await expect(panel.getByText('Order queued. Click Advance to execute.').last()).toBeInViewport();
+  await advance.click();
+  await expect(panel.getByText('The council accepts.')).toBeInViewport();
+  expect(replies).toBe(2);
+});
