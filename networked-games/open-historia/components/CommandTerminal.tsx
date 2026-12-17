@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { LogEntry } from '@/lib/game-storage';
 
@@ -56,9 +56,23 @@ export default function CommandTerminal({
     prevLogCountRef.current = logs.length;
   }, [logs.length]);
 
-  useEffect(() => {
+  const previousTail = useRef(logs.at(-1)?.id);
+  useLayoutEffect(() => {
     const viewport = logViewportRef.current;
-    viewport?.scrollTo({ top: logs.length ? viewport.scrollHeight : 0, behavior: 'smooth' });
+    if (!viewport) return;
+    // The log is capped, so a new turn can arrive without changing its length.
+    // Keep the beginning of the dispatch visible even with event summaries below it.
+    const tail = previousTail.current;
+    previousTail.current = logs.at(-1)?.id;
+    for (let i = logs.length - 1; i >= 0 && logs[i].id !== tail; i--) {
+      if (!logs[i].narrative) continue;
+      const entry = viewport.children[i];
+      if (!entry) break;
+      viewport.scrollTop +=
+        entry.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 12;
+      return;
+    }
+    viewport.scrollTop = viewport.scrollHeight;
   }, [logs]);
 
   // Derived state for suggestions
