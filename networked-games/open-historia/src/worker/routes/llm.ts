@@ -351,6 +351,50 @@ function storyResponseSchema(context: StoryTurnContext): Parameters<typeof jsonS
   };
 }
 
+// Some models return the requested JSON as one Markdown block. Let the SDK
+// parse the inner document, never extract a fragment from prose or partial JSON.
+function gatewayOutput(
+  kind: keyof typeof AI_RESPONSE_SCHEMAS,
+  schema: Parameters<typeof jsonSchema>[0]
+) {
+  const output = Output.object({ schema: jsonSchema(schema) });
+  if (kind !== 'turn' && kind !== 'storyDecision') return output;
+  const parseCompleteOutput: typeof output.parseCompleteOutput = async (input, context) => {
+    const block = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i.exec(input.text.trim());
+    if (!block || block[1].includes('```')) return output.parseCompleteOutput(input, context);
+    const value = await output.parseCompleteOutput({ text: block[1] }, context);
+    // A bare JSON schema does not provide runtime field validation.
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const v = value as Record<string, unknown>;
+      if (
+        kind === 'turn' &&
+        typeof v.message === 'string' &&
+        v.message.trim() &&
+        typeof v.storySoFar === 'string' &&
+        Array.isArray(v.updates) &&
+        v.updates.every((u) => u && typeof u === 'object' && !Array.isArray(u))
+      )
+        return value;
+      if (
+        kind === 'storyDecision' &&
+        typeof v.stepId === 'string' &&
+        v.stepId.trim() &&
+        typeof v.achieved === 'boolean' &&
+        typeof v.evidence === 'string' &&
+        v.evidence.trim() &&
+        Object.keys(v).length === 3
+      )
+        return value;
+    }
+    throw new NoObjectGeneratedError({
+      message: 'Invalid fenced game response',
+      text: input.text,
+      ...context,
+    });
+  };
+  return { ...output, parseCompleteOutput };
+}
+
 async function callProvider(
   prompt: string,
   config: { provider: string; apiKey: string; model: string },
@@ -410,12 +454,18 @@ async function callProvider(
           const result = await generateText({
             model: gatewayModel,
             maxOutputTokens,
-            output: Output.object({ schema: jsonSchema(schema) }),
+            output: gatewayOutput(responseKind, schema),
             system: systemPrompt,
             prompt,
             // Recover once from transient gateway failures within the route's shared deadline.
             maxRetries: 1,
           });
+          // The SDK skips complete-output parsing when generation is cut short.
+          if (
+            (responseKind === 'turn' || responseKind === 'storyDecision') &&
+            result.finishReason !== 'stop'
+          )
+            return '';
           onGatewayReceipt?.(sanitizeGatewayReceipt(result.response.body));
           return result.text || '{}';
         } catch (error) {
