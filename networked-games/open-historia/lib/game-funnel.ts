@@ -2,8 +2,9 @@ import { browserKey, browserProject } from './browser-project';
 import type { CoreAction } from './analytics';
 
 type Step = CoreAction | 'play_opened' | 'scenario_selected' | 'visit';
+type Milestone = Step | 'third_turn_advanced';
 const comparison = '/pax-historia-alternative';
-let visit: { id: string; entry: string; steps: Set<Step> } | undefined;
+let visit: { id: string; entry: string; turns: number; steps: Set<Milestone> } | undefined;
 
 // The SPA rewrites /play to private save paths. Only send fixed route labels,
 // never the current URL, game data, referrer, or a persistent player identifier.
@@ -17,6 +18,7 @@ export function beginGameVisit(traffic: string) {
     visit = {
       id: crypto.randomUUID(),
       entry: path === comparison ? comparison : '/play',
+      turns: 0,
       steps: new Set(),
     };
     recordGameStep('visit');
@@ -26,14 +28,24 @@ export function beginGameVisit(traffic: string) {
 }
 
 export function recordGameStep(step: Step) {
-  if (!visit || visit.steps.has(step)) return;
-  visit.steps.add(step);
+  if (!visit) return;
+  // Starts and successful restores reset the streak even when their own event was sent.
+  if (step === 'game_started' || step === 'game_resumed') visit.turns = 0;
+  let milestone: Milestone = step;
+  if (step === 'turn_advanced' && visit.turns < 3) {
+    visit.turns += 1;
+    if (visit.turns === 3) milestone = 'third_turn_advanced';
+  }
+  if (visit.steps.has(milestone)) return;
+  visit.steps.add(milestone);
   try {
     const event = {
       event_id: crypto.randomUUID(),
       timestamp: Date.now(),
       path: step === 'visit' ? visit.entry : '/play',
-      ...(step === 'visit' ? { type: 'pageview' } : { type: 'event', name: `historia.${step}` }),
+      ...(step === 'visit'
+        ? { type: 'pageview' }
+        : { type: 'event', name: `historia.${milestone}` }),
     };
     void fetch('https://ingest.sassmaker.com/v1/browser', {
       method: 'POST',
