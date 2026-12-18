@@ -1,7 +1,7 @@
 import { browserKey, browserProject } from './browser-project';
 import type { CoreAction } from './analytics';
 
-type Step = CoreAction | 'play_opened' | 'scenario_selected' | 'visit';
+type Step = CoreAction | 'play_opened' | 'scenario_selected' | 'turn_attempted' | 'visit';
 type Milestone = Step | 'third_turn_advanced';
 const comparison = '/pax-historia-alternative';
 let visit: { id: string; entry: string; turns: number; steps: Set<Milestone> } | undefined;

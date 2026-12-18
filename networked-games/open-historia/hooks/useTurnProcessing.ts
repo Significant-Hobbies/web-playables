@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { loadPromptOverrides } from '@/components/PromptSettings';
 import { trackActivated, trackCoreAction } from '@/lib/analytics';
+import { recordGameStep } from '@/lib/game-funnel';
 import type { LogEntry } from '@/lib/game-storage';
 import type { GameConfig } from '@/lib/types';
 import type { DiplomaticRelation, GameEvent, GameState, TimelineSnapshot } from '@/lib/types';
@@ -105,6 +106,7 @@ export function useTurnProcessing(deps: {
           .filter((p) => p.ownerId !== null)
           .map((p) => ({ name: p.name, ownerId: p.ownerId }));
 
+        recordGameStep('turn_attempted');
         const res = await fetch('/api/turn', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

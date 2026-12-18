@@ -51,6 +51,7 @@ it.each(['owner', 'qa', 'automation'])('skips %s traffic', async (traffic) => {
   const { beginGameVisit, recordGameStep } = await import('../game-funnel');
   beginGameVisit(traffic);
   recordGameStep('game_started');
+  recordGameStep('turn_attempted');
   for (let i = 0; i < 3; i++) recordGameStep('turn_advanced');
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -66,6 +67,7 @@ it('honors an ignored browser and a storage failure', async () => {
   });
   beginGameVisit('unclassified');
   recordGameStep('game_started');
+  recordGameStep('turn_attempted');
   for (let i = 0; i < 3; i++) recordGameStep('turn_advanced');
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -132,4 +134,41 @@ it.each([
   const body = JSON.parse(String(vi.mocked(fetch).mock.calls[4][1]?.body));
   expect(body.events[0].name).toBe('historia.third_turn_advanced');
   expect(body.attribution.entry_path).toBe('/pax-historia-alternative');
+});
+
+it('counts one attempt even after failed delivery, retries and a new campaign', async () => {
+  const { beginGameVisit, recordGameStep } = await import('../game-funnel');
+  beginGameVisit('unclassified');
+  recordGameStep('game_started');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  location.pathname = '/play/private';
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+  for (let i = 0; i < 100; i++) recordGameStep('turn_attempted');
+  expect(fetch).toHaveBeenCalledTimes(3);
+  recordGameStep('game_started');
+  for (let i = 0; i < 3; i++) {
+    recordGameStep('turn_attempted');
+    recordGameStep('turn_advanced');
+  }
+  const calls = vi.mocked(fetch).mock.calls;
+  const batches = calls.map(([, init]) => JSON.parse(String(init?.body)));
+  expect(batches.map((batch) => batch.events[0].name)).toEqual([
+    undefined,
+    'historia.game_started',
+    'historia.turn_attempted',
+    'historia.turn_advanced',
+    'historia.third_turn_advanced',
+  ]);
+  expect(batches[2].events).toEqual([
+    {
+      event_id: expect.any(String),
+      timestamp: expect.any(Number),
+      type: 'event',
+      name: 'historia.turn_attempted',
+      path: '/play',
+    },
+  ]);
+  expect(batches[2].session_id).toBe(batches[0].session_id);
+  expect(batches[2].attribution).toEqual({ entry_path: '/pax-historia-alternative' });
+  expect(JSON.stringify(calls)).not.toContain('private');
 });
