@@ -218,3 +218,42 @@ test('branched timeline targets remain separate inside the modal after reload', 
     await page.screenshot({ path: testInfo.outputPath(`branch-${width}.png`) });
   }
 });
+
+test('short phone setup keeps nations reachable and accepts complete years', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/play');
+  await page.getByRole('button', { name: /^war World War II/ }).click();
+  const nation = page.getByRole('button', { name: 'United Kingdom', exact: true });
+  await expect(nation).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      nation.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        );
+      })
+    )
+    .toBe(true);
+  await nation.click();
+  await expect(nation).toHaveAttribute('aria-pressed', 'true');
+  const start = page.getByRole('button', { name: 'Initialize Simulation' });
+  const year = page.getByLabel('Start Year', { exact: true });
+  await year.fill('');
+  await expect(page.getByRole('button', { name: 'Check Start Year' })).toBeDisabled();
+  await expect(page.getByRole('alert').filter({ hasText: 'whole year' })).toBeVisible();
+  await year.pressSequentially('1955');
+  await expect(year).toBeFocused();
+  await expect(year).toHaveValue('1955');
+  await year.fill('19.5');
+  await expect(page.getByRole('button', { name: 'Check Start Year' })).toBeDisabled();
+  await year.fill('-44');
+  await expect(year).toHaveValue('-44');
+  await expect(start).toBeEnabled();
+  await year.fill('1955');
+  await start.click();
+  await expect(page.getByRole('application')).toHaveAttribute('aria-busy', 'false', {
+    timeout: 30000,
+  });
+  await expect(page.locator('.campaign-hud b').first()).toContainText('1955');
+});

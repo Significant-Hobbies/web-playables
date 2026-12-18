@@ -215,8 +215,36 @@ const IconChevron = () => (
 /* Component                                                                  */
 /* -------------------------------------------------------------------------- */
 
+const Card = ({
+  children,
+  glowFrom,
+  glowTo,
+}: {
+  children: React.ReactNode;
+  glowFrom: string;
+  glowTo: string;
+}) => (
+  <section className="relative group bg-[#151B2B] rounded-2xl p-5 shadow-[0_4px_20px_-5px_rgba(0,0,0,0.4)] border border-gray-800">
+    <div
+      className={`absolute -inset-0.5 bg-gradient-to-r ${glowFrom} ${glowTo} rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`}
+    />
+    <div className="relative">{children}</div>
+  </section>
+);
+
+const SelectWrapper = ({ children }: { children: React.ReactNode }) => (
+  <div className="relative">
+    {children}
+    <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+      <IconChevron />
+    </span>
+  </div>
+);
+
 export default function GameSetup({ provinces, onStartGame, onBack, preset }: GameSetupProps) {
-  const [year, setYear] = useState(preset?.year ?? 2026);
+  const [yearInput, setYearInput] = useState(String(preset?.year ?? 2026));
+  const year = Number(yearInput);
+  const validYear = /^-?\d+$/.test(yearInput) && Number.isSafeInteger(year);
   const [scenario, setScenario] = useState(
     preset?.scenario ?? 'The global order is shifting. New alliances are forming...'
   );
@@ -285,6 +313,7 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validYear) return;
     const k = apiKey.trim();
     const keyless = provider === 'local' || provider === 'free-ai';
     if (!playerNationId || (!keyless && !k)) {
@@ -321,33 +350,6 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
               ? 'OpenAI'
               : 'Anthropic Claude';
 
-  /* ---- card wrapper: matches the reference design exactly ---- */
-  const Card = ({
-    children,
-    glowFrom,
-    glowTo,
-  }: {
-    children: React.ReactNode;
-    glowFrom: string;
-    glowTo: string;
-  }) => (
-    <section className="relative group bg-[#151B2B] rounded-2xl p-5 shadow-[0_4px_20px_-5px_rgba(0,0,0,0.4)] border border-gray-800">
-      <div
-        className={`absolute -inset-0.5 bg-gradient-to-r ${glowFrom} ${glowTo} rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`}
-      />
-      <div className="relative">{children}</div>
-    </section>
-  );
-
-  const SelectWrapper = ({ children }: { children: React.ReactNode }) => (
-    <div className="relative">
-      {children}
-      <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-        <IconChevron />
-      </span>
-    </div>
-  );
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0F19] overflow-hidden">
       {/* Background gradient orbs */}
@@ -362,6 +364,7 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
           {onBack ? (
             <button
               type="button"
+              aria-label="Back to scenarios"
               onClick={onBack}
               className="p-2 -ml-2 rounded-full hover:bg-gray-800 transition-colors text-gray-400"
             >
@@ -384,16 +387,125 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
         </header>
 
         {/* Scrollable content */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-6 pb-28 pt-5 setup-scroll"
-        >
-          {/* Top row: AI + Nation side by side on desktop */}
+        <form onSubmit={handleSubmit} className="min-h-0 overflow-y-auto px-6 py-5 setup-scroll">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
-            {/* ============================================================ */}
-            {/* AI Neural Core Card                                          */}
-            {/* ============================================================ */}
-            {/* eslint-disable-next-line react-hooks/static-components */}
+            <Card glowFrom="from-indigo-500/20" glowTo="to-cyan-500/20">
+              <div className="flex items-center space-x-2 mb-4">
+                <span className="text-indigo-400">
+                  <IconFlag />
+                </span>
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+                  Nation
+                </h2>
+              </div>
+
+              {/* Suggested nations */}
+              {suggestedNationPicks.length > 0 && (
+                <div className="mb-4">
+                  <p className="text-xs text-gray-300 mb-2">Suggested for this scenario</p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestedNationPicks.map((n) => {
+                      const sel = String(playerNationId) === String(n.id);
+                      return (
+                        <button
+                          key={String(n.id)}
+                          type="button"
+                          aria-pressed={sel}
+                          onClick={() => setPlayerNationId(String(n.id))}
+                          className={`px-3 py-2 rounded-lg text-xs transition-all duration-200 border ${
+                            sel
+                              ? 'bg-indigo-900/40 border-indigo-500/40 text-indigo-300 shadow-sm'
+                              : 'bg-gray-800 border-transparent text-gray-300 hover:bg-indigo-900/20 hover:border-indigo-500/30'
+                          }`}
+                        >
+                          {n.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Play As select */}
+              <div>
+                <label htmlFor="game-nation" className="text-xs text-gray-400 ml-1 mb-1 block">
+                  Play As
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <span className="text-indigo-400">
+                      <IconGlobe />
+                    </span>
+                  </div>
+                  <select
+                    id="game-nation"
+                    value={playerNationId}
+                    onChange={(e) => setPlayerNationId(e.target.value)}
+                    className="w-full bg-[#1E2538] border-none rounded-xl py-3 pl-10 pr-10 text-sm text-gray-200 shadow-inner appearance-none focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
+                  >
+                    <option value="">-- Select a Nation --</option>
+                    {majorNations.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                    <IconChevron />
+                  </span>
+                </div>
+              </div>
+
+              {/* Year */}
+              <div className="mt-4">
+                <label htmlFor="game-year" className="text-xs text-gray-400 ml-1 mb-1 block">
+                  Start Year
+                </label>
+                <input
+                  id="game-year"
+                  type="number"
+                  required
+                  aria-invalid={!validYear}
+                  aria-describedby={validYear ? undefined : 'year-error'}
+                  value={yearInput}
+                  onChange={(e) => setYearInput(e.target.value)}
+                  className="w-full bg-[#1E2538] border-none rounded-xl py-3 px-4 text-sm font-mono font-bold text-white shadow-inner focus:ring-2 focus:ring-orange-500 outline-none"
+                />
+                {!validYear && (
+                  <p id="year-error" role="alert" className="mt-2 text-xs text-rose-300">
+                    Enter a whole year, such as 1939 or -44.
+                  </p>
+                )}
+              </div>
+
+              {/* Difficulty */}
+              <div className="mt-4">
+                <span className="text-xs text-gray-400 ml-1 mb-1 block">Difficulty</span>
+                <div className="flex flex-wrap bg-[#1E2538] rounded-xl p-1 shadow-inner gap-1">
+                  {DIFFICULTY_OPTIONS.map((opt) => {
+                    const isActive = difficulty === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setDifficulty(opt.value)}
+                        className={`grow basis-[30%] min-[450px]:basis-0 md:basis-[30%] rounded-lg py-2 text-xs font-medium flex flex-col items-center justify-center transition-all duration-200 ${
+                          isActive
+                            ? 'bg-gray-700 shadow-sm text-white'
+                            : 'text-gray-300 hover:text-white'
+                        }`}
+                        title={opt.label}
+                      >
+                        <span className="text-base leading-none">{opt.icon}</span>
+                        <span className="mt-0.5">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </Card>
+
             <Card glowFrom="from-blue-500/20" glowTo="to-purple-500/20">
               <div className="flex items-center space-x-2 mb-4">
                 <span className="text-blue-400">
@@ -410,7 +522,6 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
                   <label htmlFor="game-provider" className="text-xs text-gray-400 ml-1 mb-1 block">
                     Provider
                   </label>
-                  {/* eslint-disable-next-line react-hooks/static-components */}
                   <SelectWrapper>
                     <select
                       id="game-provider"
@@ -433,7 +544,6 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
                   <label htmlFor="game-model" className="text-xs text-gray-400 ml-1 mb-1 block">
                     Model
                   </label>
-                  {/* eslint-disable-next-line react-hooks/static-components */}
                   <SelectWrapper>
                     <select
                       id="game-model"
@@ -501,117 +611,6 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
                 )}
               </div>
             </Card>
-
-            {/* ============================================================ */}
-            {/* Nation Card                                                   */}
-            {/* ============================================================ */}
-            {/* eslint-disable-next-line react-hooks/static-components */}
-            <Card glowFrom="from-indigo-500/20" glowTo="to-cyan-500/20">
-              <div className="flex items-center space-x-2 mb-4">
-                <span className="text-indigo-400">
-                  <IconFlag />
-                </span>
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
-                  Nation
-                </h2>
-              </div>
-
-              {/* Suggested nations */}
-              {suggestedNationPicks.length > 0 && (
-                <div className="mb-4">
-                  <p className="text-xs text-gray-500 mb-2">Suggested for this scenario:</p>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestedNationPicks.map((n) => {
-                      const sel = String(playerNationId) === String(n.id);
-                      return (
-                        <button
-                          key={String(n.id)}
-                          type="button"
-                          onClick={() => setPlayerNationId(String(n.id))}
-                          className={`px-3 py-1.5 rounded-lg text-xs transition-all duration-200 border ${
-                            sel
-                              ? 'bg-indigo-900/40 border-indigo-500/40 text-indigo-300 shadow-sm'
-                              : 'bg-gray-800 border-transparent text-gray-300 hover:bg-indigo-900/20 hover:border-indigo-500/30'
-                          }`}
-                        >
-                          {n.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Play As select */}
-              <div>
-                <label htmlFor="game-nation" className="text-xs text-gray-400 ml-1 mb-1 block">
-                  Play As
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <span className="text-indigo-400">
-                      <IconGlobe />
-                    </span>
-                  </div>
-                  <select
-                    id="game-nation"
-                    value={playerNationId}
-                    onChange={(e) => setPlayerNationId(e.target.value)}
-                    className="w-full bg-[#1E2538] border-none rounded-xl py-3 pl-10 pr-10 text-sm text-gray-200 shadow-inner appearance-none focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer"
-                  >
-                    <option value="">-- Select a Nation --</option>
-                    {majorNations.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                    <IconChevron />
-                  </span>
-                </div>
-              </div>
-
-              {/* Year */}
-              <div className="mt-4">
-                <label htmlFor="game-year" className="text-xs text-gray-400 ml-1 mb-1 block">
-                  Start Year
-                </label>
-                <input
-                  id="game-year"
-                  type="number"
-                  value={isNaN(year) ? '' : year}
-                  onChange={(e) => setYear(parseInt(e.target.value))}
-                  className="w-full bg-[#1E2538] border-none rounded-xl py-3 px-4 text-sm font-mono font-bold text-white shadow-inner focus:ring-2 focus:ring-orange-500 outline-none"
-                />
-              </div>
-
-              {/* Difficulty */}
-              <div className="mt-4">
-                <span className="text-xs text-gray-400 ml-1 mb-1 block">Difficulty</span>
-                <div className="grid grid-cols-5 bg-[#1E2538] rounded-xl p-1 shadow-inner gap-1">
-                  {DIFFICULTY_OPTIONS.map((opt) => {
-                    const isActive = difficulty === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setDifficulty(opt.value)}
-                        className={`rounded-lg py-2 text-[11px] font-medium flex flex-col items-center justify-center transition-all duration-200 ${
-                          isActive
-                            ? 'bg-gray-700 shadow-sm text-white'
-                            : 'text-gray-500 hover:text-gray-300'
-                        }`}
-                        title={opt.label}
-                      >
-                        <span className="text-base leading-none">{opt.icon}</span>
-                        <span className="mt-0.5">{opt.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </Card>
           </div>
 
           {/* ================================================================ */}
@@ -628,10 +627,10 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
         </form>
 
         {/* Sticky bottom CTA */}
-        <div className="absolute bottom-0 left-0 right-0 px-6 pb-5 pt-10 bg-gradient-to-t from-[#0B0F19] via-[#0B0F19] to-transparent z-20">
+        <div className="shrink-0 border-t border-gray-800/60 px-6 py-3">
           <button
             type="submit"
-            disabled={!playerNationId || !scenarioValidation.canStart}
+            disabled={!playerNationId || !validYear || !scenarioValidation.canStart}
             onClick={handleSubmit}
             className="w-full max-w-md mx-auto block relative overflow-hidden rounded-xl shadow-lg shadow-orange-900/20 group transform active:scale-[0.97] transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
           >
@@ -643,9 +642,11 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
               <span className="text-white font-semibold tracking-wide">
                 {!playerNationId
                   ? 'Select a Nation'
-                  : scenarioValidation.canStart
-                    ? 'Initialize Simulation'
-                    : 'Resolve Scenario Contract'}
+                  : !validYear
+                    ? 'Check Start Year'
+                    : scenarioValidation.canStart
+                      ? 'Initialize Simulation'
+                      : 'Resolve Scenario Contract'}
               </span>
             </div>
           </button>
