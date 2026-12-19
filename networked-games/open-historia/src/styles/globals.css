@@ -61,6 +61,26 @@ body {
   background: rgba(217, 119, 6, 0.4);
 }
 
+/* Only the desktop picker has an independently scrolling scenario grid. */
+@media (min-width: 64rem) {
+  .scenario-grid-scroll {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0px,
+      black 20px,
+      black calc(100% - 16px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0px,
+      black 20px,
+      black calc(100% - 16px),
+      transparent 100%
+    );
+  }
+}
+
 /* Preserve the sample's title and action while giving the preset list room on
    short viewports. The full historical thread remains available on tall screens. */
 @media (max-height: 960px) {

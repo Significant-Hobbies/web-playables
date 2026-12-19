@@ -269,6 +269,7 @@ export default function PresetBrowser({
   const [footerVisible, setFooterVisible] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
 
   // Sample timeline proof — one concrete historical thread shown on the landing
   // so first-time visitors can see the shape of a run before picking anything.
@@ -494,6 +495,14 @@ export default function PresetBrowser({
           <p className="text-center text-[11px] text-slate-700 mt-2 h-4">
             {tabs.find((t) => t.id === activeCategory)?.description ?? ''}
           </p>
+          <button
+            type="button"
+            onClick={() => footerRef.current?.focus()}
+            className="mx-auto mt-1 flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-medium text-slate-400 hover:text-amber-300 focus-visible:ring-2 focus-visible:ring-amber-500 lg:hidden"
+          >
+            {showSaveSection ? 'Jump to custom scenario' : 'Jump to import or custom scenario'}
+            <span aria-hidden="true">↓</span>
+          </button>
         </nav>
 
         {/* ----------------------------------------------------------------- */}
@@ -502,13 +511,7 @@ export default function PresetBrowser({
         <div
           ref={scrollRef}
           data-category={activeCategory}
-          className="min-h-48 flex-1 overflow-y-auto overflow-x-hidden touch-pan-y px-4 sm:px-8 md:px-12 lg:px-20 pb-4 scroll-smooth setup-scroll"
-          style={{
-            maskImage:
-              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 16px), transparent 100%)',
-            WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0px, black 20px, black calc(100% - 16px), transparent 100%)',
-          }}
+          className="scenario-grid-scroll shrink-0 px-4 sm:px-8 md:px-12 lg:px-20 pb-4 lg:min-h-48 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:touch-pan-y lg:scroll-smooth setup-scroll"
         >
           {presets.length === 0 ? (
             <div className="flex items-center justify-center h-48 text-slate-600 text-sm">
@@ -527,6 +530,8 @@ export default function PresetBrowser({
         {/* Footer: Custom scenario button                                    */}
         {/* ----------------------------------------------------------------- */}
         <footer
+          ref={footerRef}
+          tabIndex={-1}
           className={`shrink-0 px-6 pt-3 pb-8 flex flex-col items-center gap-3 transition-all duration-600 ease-out ${footerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
         >
           {!showSaveSection && saveControls}
