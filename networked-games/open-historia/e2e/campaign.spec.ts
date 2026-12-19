@@ -111,14 +111,15 @@ test('unavailable URL save explains recovery and preserves existing saves', asyn
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Saved game is unavailable' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('open_historia_saves'))).toBe(saved);
+  const browse = page.getByRole('link', { name: 'Browse campaigns', exact: true });
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeInViewport();
-    await expect(page.getByRole('link', { name: 'Browse campaigns', exact: true })).toBeInViewport();
+    await expect(browse).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath(`unavailable-${width}.png`) });
   }
-  await page.getByRole('link', { name: 'Browse campaigns', exact: true }).click();
+  await browse.click();
   await expect(page.getByRole('button', { name: /^war World War II/ })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('open_historia_saves'))).toBe(saved);
   await expect(page.getByRole('button', { name: /^Sign In$/i })).toBeVisible();
