@@ -54,6 +54,7 @@ export interface SavedGame {
   version: string;
   cloudRevision?: number;
   cloudChecksum?: string;
+  guestRevision?: string;
 }
 
 const STORAGE_KEY = 'open_historia_saves';
@@ -244,6 +245,31 @@ export function getStorageUsage(): {
 // localStorage backend (renamed from original)
 // ---------------------------------------------------------------------------
 
+// Only playing a campaign advances this tab's base. Listing and exporting
+// other saves must not bless their newer contents as our own.
+const guestHeads = new Map<string, string>();
+// Resuming adds a status line even before the player interacts. That alone
+// must not advance the revision or displace another tab's active campaign.
+let resumed: SavedGame | undefined;
+function unchangedResume(base: SavedGame, save: SavedGame, logs: LogEntry[]) {
+  const last = logs.at(-1);
+  const prior = last?.type === 'success' && !last.narrative ? logs.slice(0, -1) : logs;
+  const content = (s: SavedGame, entries: LogEntry[]) =>
+    JSON.stringify([
+      s.gameState,
+      s.gameConfig,
+      s.events,
+      s.storySoFar,
+      s.completedStepIds ?? [],
+      entries,
+    ]);
+  return content(base, base.logs) === content(save, prior);
+}
+
+function guestHead(save: SavedGame) {
+  return save.guestRevision ?? String(save.timestamp);
+}
+
 export function localSaveGame(
   gameState: GameState,
   gameConfig: GameConfig,
@@ -255,7 +281,11 @@ export function localSaveGame(
 ): string {
   try {
     const saves = localListSavedGames(true);
-    const id = saveName || createSaveId();
+    const requested = saveName || createSaveId();
+    const latest = saves.find((save) => save.id === requested);
+    const expected = _playingOwner === null ? guestHeads.get(requested) : undefined;
+    const stale = expected !== undefined && latest && guestHead(latest) !== expected;
+    const id = stale ? createSaveId() : requested;
     const filtered = saves.filter((save) => save.id !== id);
 
     const previous = saves.find((save) => save.id === id);
@@ -273,9 +303,16 @@ export function localSaveGame(
       version: VERSION,
     };
 
+    if (_playingOwner === null) {
+      newSave.guestRevision = createSaveId();
+    }
     filtered.push(newSave);
     localStorage.setItem(storageKey(), JSON.stringify(filtered));
 
+    if (newSave.guestRevision) {
+      guestHeads.set(id, newSave.guestRevision);
+      resumed = undefined;
+    }
     const usage = getStorageUsage();
     if (usage.percentUsed > 80) {
       console.warn(
@@ -715,7 +752,10 @@ export async function saveGame(
   return id;
 }
 
-export async function loadGame(id: string): Promise<SavedGame | null> {
+export async function loadGame(
+  id: string,
+  purpose: 'play' | 'export' = 'play'
+): Promise<SavedGame | null> {
   const generation = _generation;
   if (_authenticated) {
     try {
@@ -727,7 +767,12 @@ export async function loadGame(id: string): Promise<SavedGame | null> {
     }
   }
   if (generation !== _generation) return null;
-  return localLoadGame(id);
+  const local = localLoadGame(id);
+  if (local && _playingOwner === null && purpose === 'play') {
+    guestHeads.set(id, guestHead(local));
+    resumed = local;
+  }
+  return local;
 }
 
 export async function listSavedGames(): Promise<SavedGame[]> {
@@ -880,7 +925,7 @@ export async function resolveCampaignConflict(
 }
 
 // ---------------------------------------------------------------------------
-// Auto-save (debounced, async)
+// Auto-save (immediate guest turns, otherwise debounced)
 // ---------------------------------------------------------------------------
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -893,17 +938,54 @@ export function autoSave(
   delay: number = 2000,
   saveName: string = 'autosave',
   storySoFar?: string,
-  completedStepIds?: string[]
+  completedStepIds?: string[],
+  trigger: 'turn' | 'debounced' = 'debounced',
+  onCopy?: (id: string) => void
 ): void {
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
+  if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+  // A sign-in alone does not transfer ownership of a guest campaign.
+  const owner = _playingOwner;
+  if (trigger === 'turn' && owner === null) {
+    const id = localSaveGame(
+      gameState,
+      gameConfig,
+      logs,
+      saveName,
+      events,
+      storySoFar,
+      completedStepIds
+    );
+    if (id !== saveName) onCopy?.(id);
+    return;
   }
 
   autoSaveTimer = setTimeout(() => {
-    saveGame(gameState, gameConfig, logs, saveName, events, storySoFar, completedStepIds).catch(
-      (err) => {
+    autoSaveTimer = null;
+    if (owner !== _playingOwner) return;
+    if (
+      owner === null &&
+      resumed?.id === saveName &&
+      unchangedResume(
+        resumed,
+        {
+          ...resumed,
+          gameState: toSnapshot(gameState, completedStepIds),
+          gameConfig,
+          events: events.slice(-100),
+          storySoFar,
+          completedStepIds,
+        },
+        logs
+      )
+    )
+      return;
+    saveGame(gameState, gameConfig, logs, saveName, events, storySoFar, completedStepIds)
+      .then((id) => {
+        if (id !== saveName) onCopy?.(id);
+      })
+      .catch((err) => {
         console.error('Auto-save failed:', err);
-      }
-    );
+      });
   }, delay);
 }
