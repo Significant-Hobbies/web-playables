@@ -239,10 +239,10 @@ const VALID_CATEGORIES: AdvisorCategory[] = [
 const sanitizeAdvisorResponse = (raw: unknown): AdvisorResponse => {
   const payload = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
 
-  const advice =
-    typeof payload.advice === 'string' && payload.advice.trim()
-      ? payload.advice.trim()
-      : 'My liege, I must confess that the situation confounds even my years of experience. Allow me a moment to gather my thoughts and consult the archives.';
+  if (typeof payload.advice !== 'string' || !payload.advice.trim()) {
+    throw new MalformedProviderOutputError('Missing advisor response');
+  }
+  const advice = payload.advice.trim();
 
   const category: AdvisorCategory =
     typeof payload.category === 'string' &&

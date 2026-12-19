@@ -701,6 +701,121 @@ test('explicit empty summary survives a later rewind and reload', async ({ page 
   expect(requests[3].storySoFar).toBe('');
 });
 
+test('advisor retries only on request and remembers only complete exchanges', async ({ page }) => {
+  const requests: { question: string; history: unknown[] }[] = [];
+  await page.route('**/api/advisor', async (route) => {
+    requests.push(route.request().postDataJSON());
+    switch (requests.length) {
+      case 1:
+        return route.fulfill({ status: 502, json: { advice: 'Gateway fallback' } });
+      case 2:
+        return route.abort();
+      case 3:
+        return route.fulfill({ body: '<html>' });
+      case 4:
+        return route.fulfill({ json: {} });
+      case 5:
+        return route.fulfill({ json: { advice: '   ' } });
+      case 6:
+        return route.fulfill({ json: { advice: {} } });
+      case 7:
+        return route.fulfill({ json: { advice: 'Build reserves.' } });
+      case 8:
+        return route.fulfill({ json: { error: 'Unavailable', advice: 'Fallback' } });
+      default:
+        return route.fulfill({ json: { advice: 'Support farmers.' } });
+    }
+  });
+  await startCampaign(page);
+  await showPanel(page, 'Advisor');
+  const open = page.getByRole('button', { name: 'Open Strategic Advisor' });
+  await open.click();
+  const input = page.getByPlaceholder('Ask your advisor...');
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  const question = 'How should we prepare for winter?';
+  await input.fill(question);
+  await input.press('Enter');
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    await expect(retry).toBeInViewport();
+    await expect(input).toBeEditable();
+    await expect(input).toHaveValue(question);
+    await expect(page.getByText(/Your advisor awaits your questions/)).toBeVisible();
+    expect(requests).toHaveLength(attempt);
+    await retry.click();
+  }
+  await expect(page.getByText('Build reserves.')).toBeVisible();
+  await expect(input).toHaveValue('');
+  expect(requests).toHaveLength(7);
+  for (const request of requests) {
+    expect(request.question).toBe(question);
+    expect(request.history).toEqual([]);
+  }
+  await page.getByRole('button', { name: 'Economy', exact: true }).click();
+  await expect(retry).toBeVisible();
+  await expect(input).toHaveValue(requests[7].question);
+  await page.getByRole('button', { name: 'Close advisor' }).click();
+  await saveCampaign(page);
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('open_historia_saves')!)[0].gameState.advisorHistory
+  );
+  const history = [
+    { role: 'user', content: question },
+    { role: 'advisor', content: 'Build reserves.' },
+  ];
+  expect(saved).toMatchObject(history);
+  await showPanel(page, 'Advisor');
+  await open.click();
+  await expect(input).toHaveValue(requests[7].question);
+  await input.fill('What about crops?');
+  await expect(retry).toHaveCount(0);
+  await input.press('Enter');
+  await expect(page.getByText('Support farmers.')).toBeVisible();
+  expect(requests).toHaveLength(9);
+  expect(requests[8]).toMatchObject({ question: 'What about crops?', history });
+});
+
+test('a pending advisor request cannot be duplicated or cross campaigns', async ({ page }) => {
+  let calls = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/advisor', async (route) => {
+    calls++;
+    await pending;
+    await route.fulfill({ json: { advice: 'Old advice.' } });
+  });
+  await startCampaign(page);
+  await showPanel(page, 'Advisor');
+  const open = page.getByRole('button', { name: 'Open Strategic Advisor' });
+  await open.click();
+  const input = page.getByPlaceholder('Ask your advisor...');
+  await input.fill('Keep this draft');
+  const quick = page.getByRole('button', { name: 'Economy', exact: true });
+  await quick.evaluate((el: HTMLButtonElement) => {
+    el.click();
+    el.click();
+  });
+  await expect.poll(() => calls).toBe(1);
+  await expect(quick).toBeDisabled();
+  await expect(input).toBeDisabled();
+  await expect(input).toHaveValue('Keep this draft');
+  await page.getByRole('button', { name: 'Close advisor' }).click();
+  await showPanel(page, 'Menu');
+  await page.getByRole('button', { name: /^save & exit$/i }).click();
+  await page.getByRole('button', { name: /^war World War II/ }).click();
+  await page.getByRole('button', { name: 'United Kingdom', exact: true }).click();
+  await page.getByRole('button', { name: 'Initialize Simulation' }).click();
+  await showPanel(page, 'Advisor');
+  await open.click();
+  release();
+  await expect(input).toBeEditable();
+  await expect(input).toHaveValue('');
+  await expect(page.getByText('Old advice.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+  expect(calls).toBe(1);
+});
+
 test('rewind waits for a pending advisor response before restoring context', async ({ page }) => {
   let turns = 0;
   let started = false;
