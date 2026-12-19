@@ -100,10 +100,12 @@ test('unavailable URL save explains recovery and preserves existing saves', asyn
   await startCampaign(page);
   await saveCampaign(page);
   await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  const originalUrl = page.url();
   const saved = await page.evaluate(() => localStorage.getItem('open_historia_saves'));
   await page.goto('/play/synthetic-unavailable-save');
   await expect(page.getByRole('heading', { name: 'Saved game is unavailable' })).toBeVisible();
   await expect(page.getByText(/could not restore this saved game/i)).toBeVisible();
+  await expect(page.getByText(/original browser/i)).toBeVisible();
   await expect(page.getByText('synthetic-unavailable-save', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -112,13 +114,17 @@ test('unavailable URL save explains recovery and preserves existing saves', asyn
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeInViewport();
-    await expect(page.getByRole('link', { name: 'New game', exact: true })).toBeInViewport();
+    await expect(page.getByRole('link', { name: 'Browse campaigns', exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath(`unavailable-${width}.png`) });
   }
-  await page.getByRole('link', { name: 'New game', exact: true }).click();
+  await page.getByRole('link', { name: 'Browse campaigns', exact: true }).click();
   await expect(page.getByRole('button', { name: /^war World War II/ })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('open_historia_saves'))).toBe(saved);
+  await expect(page.getByRole('button', { name: /^Sign In$/i })).toBeVisible();
+  await page.getByRole('button', { name: /^Resume .*Year/ }).click();
+  await expect(page.locator('.campaign-hud')).toBeVisible();
+  await expect(page).toHaveURL(originalUrl);
 });
 
 test('retry restores a URL save that becomes available', async ({ page }) => {
