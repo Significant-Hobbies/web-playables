@@ -44,6 +44,50 @@ async function startCampaign(page: import('@playwright/test').Page) {
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
 }
 
+test('compact picker uses one scenario scroll and keeps footer actions reachable', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/play');
+  const grid = page.locator('[data-category]');
+  const cards = grid.getByRole('button');
+  const jump = page.getByRole('button', { name: 'Jump to import or custom scenario' });
+  const footer = grid.locator('..').locator('footer');
+  await expect(cards).toHaveCount(20);
+  const historical = page.getByRole('button', { name: /^Historical/ });
+  const all = page.getByRole('button', { name: /^All/ });
+  await historical.click();
+  await expect(cards).toHaveCount(10);
+  await all.click();
+  await expect(cards).toHaveCount(20);
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const layout = await grid.evaluate((el) => ({
+      overflow: getComputedStyle(el).overflowY,
+      mask: getComputedStyle(el).maskImage,
+      contentFits: el.scrollHeight <= el.clientHeight + 1,
+    }));
+    expect(layout).toEqual({ overflow: 'visible', mask: 'none', contentFits: true });
+    await cards.last().scrollIntoViewIfNeeded();
+    await expect(cards.last()).toBeInViewport({ ratio: 0.95 });
+    await jump.click();
+    await expect(footer).toBeFocused();
+    await expect(footer.getByTitle('Import a save from a JSON file')).toBeInViewport();
+    await expect(footer.getByRole('button', { name: /Write Your Own Scenario/i })).toBeInViewport();
+    expect(await grid.evaluate((el) => el.scrollTop)).toBe(0);
+    expect(await grid.evaluate((el) => (el.parentElement?.scrollTop ?? 0) > 0)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(jump).toBeHidden();
+  expect(await grid.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+  expect(await grid.evaluate((el) => getComputedStyle(el).maskImage)).not.toBe('none');
+  expect(await grid.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+});
+
 test('returning players can resume the newest campaign and still reach scenarios', async ({
   page,
 }) => {
