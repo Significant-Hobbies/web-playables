@@ -771,3 +771,164 @@ test('rewind waits for a pending advisor response before restoring context', asy
   );
   expect(state.advisorHistory).toEqual([]);
 });
+
+test('guest turns survive immediate reload and submit only unsent orders', async ({ page }) => {
+  const requests: Record<string, unknown>[] = [];
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/turn', async (route) => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) await delayed;
+    await route.fulfill({
+      json:
+        requests.length === 1
+          ? {
+              message: 'Harbor works approved.',
+              storySoFar: 'The harbor has funding.',
+              updates: [
+                { type: 'event', eventType: 'economy', description: 'Grant received.' },
+                { type: 'storyStep', stepId: 'poland-invasion', message: 'First milestone.' },
+              ],
+            }
+          : { message: 'Progress reported.', updates: [] },
+    });
+  });
+  await startCampaign(page);
+  const id = new URL(page.url()).pathname.split('/').pop();
+  const readSave = () =>
+    page.evaluate(() => {
+      const saves = JSON.parse(localStorage.getItem('open_historia_saves') || '[]');
+      return saves.map(
+        (s: { id: string; gameState: { pendingOrders: string[]; timeline: unknown[] } }) => ({
+          id: s.id,
+          pending: s.gameState.pendingOrders,
+          timeline: s.gameState.timeline.length,
+        })
+      );
+    });
+  const input = page.getByRole('textbox', { name: /Enter orders/ });
+  const advance = page.getByRole('button', { name: /^advance$/i }).first();
+  const orders = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await input.fill('Fund the harbor');
+  await input.press('Enter');
+  await advance.click();
+  await expect.poll(() => requests.length).toBe(1);
+  await input.fill('Report progress');
+  await input.press('Enter');
+  await expect
+    .poll(readSave)
+    .toEqual([{ id, pending: ['Fund the harbor', 'Report progress'], timeline: 0 }]);
+  release();
+  await expect(orders.getByText('Harbor works approved.', { exact: true })).toBeVisible();
+  // No polling for the new checkpoint. The player can reload as soon as they see the result.
+  expect(await readSave()).toEqual([{ id, pending: ['Report progress'], timeline: 1 }]);
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(orders.getByText('Harbor works approved.', { exact: true })).toBeVisible();
+  await advance.click();
+  await expect(orders.getByText('Progress reported.', { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toMatchObject({
+    command: expect.stringContaining('Report progress'),
+    storySoFar: 'The harbor has funding.',
+    completedStepIds: ['poland-invasion'],
+    events: [expect.objectContaining({ description: 'Grant received.' })],
+  });
+  expect(requests[1].command).not.toContain('Fund the harbor');
+  expect(await readSave()).toEqual([{ id, pending: [], timeline: 1 }]);
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(orders.getByText('Progress reported.', { exact: true })).toBeVisible();
+});
+
+test('guest turn with full storage warns once and remains playable', async ({ page }) => {
+  await startCampaign(page);
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({ json: { message: 'Report ready.', updates: [] } })
+  );
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'open_historia_saves') throw new DOMException('Full', 'QuotaExceededError');
+      return original.call(this, key, value);
+    };
+  });
+  await page
+    .getByRole('button', { name: /^advance$/i })
+    .first()
+    .click();
+  const orders = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await expect(orders.getByText('Report ready.', { exact: true })).toBeVisible();
+  await expect(orders.getByText(/Could not save this turn/)).toBeVisible();
+  await expect(orders.getByRole('textbox', { name: /Enter orders/ })).toBeEnabled();
+});
+
+test('guest turn with no readable response keeps its order for retry', async ({ page }) => {
+  await startCampaign(page);
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Upstream failed</p>' })
+  );
+  const input = page.getByRole('textbox', { name: /Enter orders/ });
+  await input.fill('Fund the harbor');
+  await input.press('Enter');
+  await page
+    .getByRole('button', { name: /^advance$/i })
+    .first()
+    .click();
+  await expect(page.getByText(/returned no dispatch/)).toBeVisible();
+  await expect(page.getByText('1 order queued')).toBeVisible();
+});
+
+test('malformed updates never consume an order, advance time or leak into a retry', async ({
+  page,
+}) => {
+  const attempts: { command: string; storySoFar?: string; events: unknown[] }[] = [];
+  const invalid = [
+    {},
+    [{ type: 'event', description: 'Partial update', eventType: 'economy' }, null],
+    [{ type: 'owner', provinceName: 3, newOwnerId: 'player' }],
+  ];
+  await page.route('**/api/turn', async (route) => {
+    const updates = invalid[attempts.length];
+    attempts.push(route.request().postDataJSON());
+    await route.fulfill({
+      json: updates
+        ? { message: 'Tentative dispatch.', updates, storySoFar: 'Invalid memory.' }
+        : { message: 'Harbor funded.', updates: [] },
+    });
+  });
+  await startCampaign(page);
+  await selectTimeStep(page);
+  const input = page.getByRole('textbox', { name: /Enter orders/ });
+  const orders = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const advance = orders.getByRole('button', { name: /^advance$/i });
+  await input.fill('Fund the harbor');
+  await input.press('Enter');
+  for (let index = 0; index < invalid.length; index++) {
+    await advance.click();
+    await expect(orders.getByText(/returned no dispatch/)).toHaveCount(index + 1);
+    await expect(orders.getByText('1 order queued')).toBeVisible();
+    await expect(orders.getByText(/Tentative dispatch|Partial update|Network Error/)).toHaveCount(
+      0
+    );
+    await expect(page.locator('.campaign-hud b')).toHaveText('1939');
+    await expect(advance).toBeEnabled();
+  }
+  await advance.click();
+  await expect(orders.getByText('Harbor funded.', { exact: true })).toBeVisible();
+  await expect(page.locator('.campaign-hud b')).toHaveText('1940');
+  await expect(orders.getByText('No orders queued')).toBeVisible();
+  expect(attempts).toHaveLength(invalid.length + 1);
+  for (const attempt of attempts) {
+    expect(attempt.command).toBe('ORDERS:\n1. Fund the harbor\n\nThen Advance time by 1y.');
+    expect(attempt.storySoFar).not.toBe('Invalid memory.');
+    expect(attempt.events).toEqual(attempts[0].events);
+  }
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(orders.getByText('Harbor funded.', { exact: true })).toBeVisible();
+  await expect(orders.getByText(/Tentative dispatch|Partial update/)).toHaveCount(0);
+  await expect(orders.getByText('No orders queued')).toBeVisible();
+});

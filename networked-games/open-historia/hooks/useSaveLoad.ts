@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { trackCoreAction } from '@/lib/analytics';
 import type { LogEntry } from '@/lib/game-storage';
@@ -13,6 +13,7 @@ function uid(): string {
 }
 
 export function useSaveLoad(deps: {
+  committedTurns: number;
   gameState: GameState | null;
   gameConfig: GameConfig | null;
   logs: LogEntry[];
@@ -24,6 +25,7 @@ export function useSaveLoad(deps: {
   initialGameIdLoaded: string | null;
 }) {
   const {
+    committedTurns,
     gameState,
     gameConfig,
     logs,
@@ -100,20 +102,43 @@ export function useSaveLoad(deps: {
     setShowSavesPanel(false);
   }, []);
 
-  // Auto-save
-  useEffect(() => {
+  // Checkpoint the assembled state before painting the new dispatch. Restoring
+  // a save, rewinding and ordinary UI updates do not commit a new turn.
+  const savedTurn = useRef(committedTurns);
+  useLayoutEffect(() => {
+    const committed = savedTurn.current !== committedTurns;
+    savedTurn.current = committedTurns;
     if (!gameState || !gameConfig) return;
-    autoSave(
-      gameState,
-      gameConfig,
-      logs,
-      events,
-      2000,
-      currentGameId || 'autosave',
-      storySoFar,
-      completedStepIds
-    );
-  }, [gameState, gameConfig, logs, events, currentGameId, storySoFar, completedStepIds]);
+    try {
+      autoSave(
+        gameState,
+        gameConfig,
+        logs,
+        events,
+        2000,
+        currentGameId || 'autosave',
+        storySoFar,
+        completedStepIds,
+        committed && currentGameId ? 'turn' : 'debounced'
+      );
+    } catch {
+      // Recording this once also schedules a normal retry with the latest state.
+      addLog(
+        'Could not save this turn on this device. Keep this tab open and retry Save from Menu.',
+        'error'
+      );
+    }
+  }, [
+    gameState,
+    gameConfig,
+    logs,
+    events,
+    currentGameId,
+    storySoFar,
+    completedStepIds,
+    committedTurns,
+    addLog,
+  ]);
 
   return {
     currentGameId,

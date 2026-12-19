@@ -5,6 +5,7 @@ import { loadPromptOverrides } from '@/components/PromptSettings';
 import { trackActivated, trackCoreAction } from '@/lib/analytics';
 import { recordGameStep } from '@/lib/game-funnel';
 import type { LogEntry } from '@/lib/game-storage';
+import { readTurnDispatch } from '@/lib/turn-parser';
 import type { GameConfig } from '@/lib/types';
 import type { DiplomaticRelation, GameEvent, GameState, TimelineSnapshot } from '@/lib/types';
 
@@ -57,6 +58,8 @@ export function useTurnProcessing(deps: {
 
   const [processingTurn, setProcessingTurn] = useState(false);
   const turnInFlight = useRef(false);
+  // A text-only turn may change neither the year nor the timeline.
+  const [committedTurns, setCommittedTurns] = useState(0);
   const [pendingOrders, setPendingOrders] = useState<string[]>([]);
   const [timeStep, setTimeStep] = useState('1m');
   const [customTime, setCustomTime] = useState('');
@@ -128,26 +131,12 @@ export function useTurnProcessing(deps: {
           }),
         });
 
-        let data: {
-          message?: string;
-          updates?: unknown[];
-          storySoFar?: string;
-          error?: string;
-          storyDecision?: { achieved: boolean; evidence: string };
-        };
-        try {
-          data = await res.json();
-        } catch {
-          // Non-JSON body (e.g. an HTML error page from an upstream proxy).
-          data = {};
-        }
-
+        const body: unknown = await res.json().catch(() => null);
         if (!res.ok) {
-          // The server already guarantees `updates` is empty on failure, so the
-          // game state is never corrupted — surface a clear, retryable message.
+          const failure = body as { message?: unknown; error?: unknown } | null;
           const reason =
-            data.message ||
-            data.error ||
+            (typeof failure?.message === 'string' && failure.message) ||
+            (typeof failure?.error === 'string' && failure.error) ||
             (res.status === 429
               ? 'Too many commands too quickly — wait a moment and retry.'
               : res.status === 504
@@ -159,13 +148,21 @@ export function useTurnProcessing(deps: {
           return;
         }
 
+        // Validate the entire response before consuming orders, logging success or saving.
+        const data = readTurnDispatch(body, turnYear);
+        if (!data) {
+          recordLog(
+            'The Game Master returned no dispatch. No changes were applied — try again.',
+            'error'
+          );
+          return;
+        }
+
         // Commit time and consume only the submitted queue after a successful turn.
         let nextGameState = { ...gameState, turn: turnYear };
         setPendingOrders((prev) => prev.slice(submittedOrders));
 
-        if (data.message) {
-          recordLog(data.message, 'info', true);
-        }
+        recordLog(data.message, 'info', true);
 
         if (data.storyDecision?.achieved === false && data.storyDecision.evidence) {
           recordLog(`Objective pending: ${data.storyDecision.evidence}`);
@@ -183,12 +180,11 @@ export function useTurnProcessing(deps: {
         let hasSignificantEvent = false;
         const turnEvents: string[] = [];
 
-        if (data.updates) {
-          data.updates.forEach((rawUpdate) => {
-            const update = rawUpdate as Record<string, unknown>;
+        if (data.updates.length) {
+          data.updates.forEach((update) => {
             if (update.type === 'owner') {
-              const provinceName = update.provinceName as string;
-              const newOwner = update.newOwnerId as string;
+              const provinceName = update.provinceName;
+              const newOwner = update.newOwnerId;
               const isPlayerCapture = newOwner === 'player';
 
               {
@@ -228,11 +224,11 @@ export function useTurnProcessing(deps: {
             }
 
             if (update.type === 'event') {
-              const eventType = (update.eventType as string) || 'flavor';
+              const eventType = update.eventType;
               const newEvent: GameEvent = {
                 id: uid(),
-                year: (update.year as number) || turnYear,
-                description: update.description as string,
+                year: update.year || turnYear,
+                description: update.description,
                 type: (eventType as GameEvent['type']) || 'flavor',
               };
               nextEvents = [...nextEvents, newEvent];
@@ -251,15 +247,15 @@ export function useTurnProcessing(deps: {
 
               if (eventType !== 'flavor') {
                 hasSignificantEvent = true;
-                turnEvents.push(update.description as string);
+                turnEvents.push(update.description);
               }
-              recordLog(update.description as string, logType);
+              recordLog(update.description, logType);
             }
 
             if (update.type === 'relation') {
               const rel: DiplomaticRelation = {
-                nationA: update.nationA as string,
-                nationB: update.nationB as string,
+                nationA: update.nationA,
+                nationB: update.nationB,
                 type: (update.relationType as DiplomaticRelation['type']) || 'neutral',
                 treaties: [],
               };
@@ -273,7 +269,7 @@ export function useTurnProcessing(deps: {
               nextRelations = [...nextRelations, rel];
 
               hasSignificantEvent = true;
-              const relType = update.relationType as string;
+              const relType = update.relationType;
               const logType = (
                 relType === 'war' ? 'war' : relType === 'allied' ? 'diplomacy' : 'info'
               ) as LogEntry['type'];
@@ -282,8 +278,8 @@ export function useTurnProcessing(deps: {
             }
 
             if (update.type === 'storyStep') {
-              const stepId = (update as any).stepId as string;
-              const msg = (update as any).message as string;
+              const stepId = update.stepId;
+              const msg = update.message;
               if (stepId !== storyContext?.currentStep?.id || nextCompletedStepIds.includes(stepId))
                 return;
               nextCompletedStepIds.push(stepId);
@@ -340,6 +336,7 @@ export function useTurnProcessing(deps: {
             return next.length > 50 ? next.slice(-50) : next;
           });
         }
+        setCommittedTurns((previous) => previous + 1);
       } catch (err) {
         console.error(err);
         addLog('Communication with HQ lost (Network Error).', 'error');
@@ -388,6 +385,7 @@ export function useTurnProcessing(deps: {
   }, [gameState, gameConfig, processingTurn, timeStep, customTime, pendingOrders, processCommand]);
 
   return {
+    committedTurns,
     processingTurn,
     pendingOrders,
     setPendingOrders,
