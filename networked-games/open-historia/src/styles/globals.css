@@ -731,6 +731,41 @@ body,
     display: none;
   }
 }
+/* Keep the order button and a two-line recap above the phone's two-row dock. */
+@media (max-width: 600px) and (min-height: 540px) {
+  .council-dispatch[data-has-dispatch="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px;
+    column-gap: 10px;
+    align-items: center;
+    left: 10px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 122px);
+    width: calc(100% - 20px);
+    padding: 10px;
+  }
+  .council-speaker .council-portrait,
+  .council-speaker strong,
+  .council-speaker small,
+  .council-actions button:last-child {
+    display: none;
+  }
+  .council-speaker span {
+    font-size: 10px;
+  }
+  .council-narrative {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    margin: 4px 0 0;
+    line-height: 1.3;
+  }
+  .council-actions {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
 @media (max-height: 750px) {
   .council-narrative {
     max-height: 92px;

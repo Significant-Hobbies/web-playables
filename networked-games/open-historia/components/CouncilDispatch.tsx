@@ -69,6 +69,7 @@ export default function CouncilDispatch({
   return (
     <aside
       className={`council-dispatch ${urgent ? 'council-dispatch--urgent' : ''}`}
+      data-has-dispatch={Boolean(narrative)}
       aria-label="Your council"
     >
       <div className="council-speaker">
