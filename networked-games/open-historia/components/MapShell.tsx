@@ -151,9 +151,9 @@ export function SaveUnavailableState({ onRetry }: { onRetry: () => void }) {
           </p>
           <h1 className="mt-1 text-2xl text-slate-100 font-bold">Saved game is unavailable</h1>
           <p className="mt-3 text-sm text-slate-400 leading-relaxed">
-            We could not restore this saved game. It may be saved in another browser or account, or
-            temporarily unavailable. Retry here, or start a new campaign. Your existing saves are
-            kept.
+            We could not restore this saved game. For a guest save, try the original browser. For an
+            account save, browse campaigns and sign in with the same account. Your existing saves
+            are kept.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -168,7 +168,7 @@ export function SaveUnavailableState({ onRetry }: { onRetry: () => void }) {
             to="/play"
             className="min-h-11 inline-flex items-center justify-center px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold uppercase tracking-wider transition-colors"
           >
-            New game
+            Browse campaigns
           </Link>
         </div>
       </div>
