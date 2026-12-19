@@ -89,6 +89,93 @@ describe('gateway route errors', () => {
     });
   }
 
+  const turn = routes[0];
+  const fence = (text: string) => '```json\n' + text + '\n```';
+  const valid = JSON.stringify(turn.output);
+
+  it('accepts a single fenced turn in one gateway request and retains the receipt', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        choices: [{ message: { role: 'assistant', content: fence(valid) }, finish_reason: 'stop' }],
+        x_gateway: {
+          request_id: 'test-1',
+          project_id: 'open-historia',
+          provider: 'example',
+          model: 'example',
+          attempts: 1,
+        },
+      })
+    );
+    const response = await requestRoute(turn, fetch);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(turn.output);
+    expect(response.headers.get('x-open-historia-gateway-request-id')).toBe('test-1');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    valid,
+    fence(valid),
+  ])('rejects a length-limited turn even if its JSON closes (%#)', async (content) => {
+    const fetch = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        choices: [{ message: { role: 'assistant', content }, finish_reason: 'length' }],
+      })
+    );
+    const response = await requestRoute(turn, fetch);
+    expect(response.status).toBe(502);
+    expect((await response.json()).updates).toEqual([]);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    fence('{"message":"cut off'),
+    fence('{}'),
+    fence('[]'),
+    fence(JSON.stringify({ ...turn.output, updates: [null] })),
+    fence(JSON.stringify({ ...turn.output, message: ' ' })),
+    fence(JSON.stringify({ message: 'No memory', updates: [] })),
+    fence(valid) + '\n' + fence(valid),
+    'Explanation\n' + fence(valid),
+    fence(valid) + ' trailing text',
+    fence(valid).slice(0, -1),
+  ])('rejects unsafe turn wrapper %j without retrying', async (text) => {
+    const fetch = vi.fn().mockResolvedValueOnce(gatewayOutput(text));
+    const response = await requestRoute(turn, fetch);
+    expect(response.status).toBe(502);
+    expect((await response.json()).updates).toEqual([]);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['poland-invasion', 200],
+    ['other', 502],
+  ] as const)('checks the objective ID in a fenced decision for %s', async (stepId, status) => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(gatewayOutput(valid))
+      .mockResolvedValueOnce(
+        gatewayOutput(fence(JSON.stringify({ stepId, achieved: true, evidence: 'Aid delivered.' })))
+      );
+    const response = await app.request(
+      '/turn',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': 'synthetic-fence-' + stepId },
+        body: JSON.stringify({
+          ...turn.input,
+          config: { provider: 'free-ai', model: 'auto', presetId: 'ww2-1939' },
+        }),
+      },
+      { FREE_AI: { fetch } as unknown as Fetcher, NODE_ENV: 'production' } as never
+    );
+    expect(response.status).toBe(status);
+    expect((await response.json()).updates).toEqual(
+      status === 200 ? [{ type: 'storyStep', stepId, message: 'Aid delivered.' }] : []
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it.each(routes)('retries one transient gateway 503 for $path', async (route) => {
     const fetch = vi
       .fn()
