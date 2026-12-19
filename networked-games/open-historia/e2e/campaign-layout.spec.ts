@@ -257,3 +257,58 @@ test('short phone setup keeps nations reachable and accepts complete years', asy
   });
   await expect(page.locator('.campaign-hud b').first()).toContainText('1955');
 });
+
+test('a returning player can read the latest dispatch and reopen Orders from the map', async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === 'mobile';
+  const report = `The harbor is open. ${'Cargo ships are arriving. '.repeat(30)}`;
+  let requests = 0;
+  await page.route('**/api/turn', (route) => {
+    requests++;
+    return route.fulfill({ json: { message: report, updates: [] } });
+  });
+  await page.goto('/play');
+  await beginCampaign(page);
+  const council = page.getByRole('complementary', { name: 'Your council', includeHidden: true });
+  if (phone) await expect(page.locator('.council-dispatch')).toBeHidden();
+  await openPanel(page, 'Orders');
+  await page.getByRole('button', { name: /^advance$/i }).click();
+  await expect(page.locator('dialog[open]')).toContainText('The harbor is open.');
+  await openPanel(page, 'Menu');
+  await page.getByRole('button', { name: /^save & exit$/i }).click();
+  await page.getByRole('button', { name: /^Resume .*Year/ }).click();
+  await expect(council).toBeVisible();
+  await expect(council).toContainText('The harbor is open.');
+  const sizes = phone
+    ? [
+        [320, 568],
+        [390, 844],
+      ]
+    : [
+        [600, 650],
+        [768, 1024],
+        [1440, 900],
+      ];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await expect(council).toBeInViewport({ ratio: 0.99 });
+    await expect
+      .poll(() =>
+        council.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const dock = document.querySelector('.campaign-dock')?.getBoundingClientRect();
+          const goal = document.querySelector('.campaign-objective')?.getBoundingClientRect();
+          if (!dock || !goal) return false;
+          return box.bottom < dock.top && box.top > goal.bottom && el.scrollWidth <= el.clientWidth;
+        })
+      )
+      .toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`recap-${width}.png`) });
+  }
+  await council.getByRole('button', { name: 'Issue the next order' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Orders', exact: true })).toContainText(
+    'The harbor is open.'
+  );
+  expect(requests).toBe(1);
+});

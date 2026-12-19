@@ -136,15 +136,14 @@ it.each([
   expect(body.attribution.entry_path).toBe('/pax-historia-alternative');
 });
 
-it('counts one attempt even after failed delivery, retries and a new campaign', async () => {
+it('keeps turn attempts off the network through retries and a new campaign', async () => {
   const { beginGameVisit, recordGameStep } = await import('../game-funnel');
   beginGameVisit('unclassified');
   recordGameStep('game_started');
   expect(fetch).toHaveBeenCalledTimes(2);
   location.pathname = '/play/private';
-  vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
   for (let i = 0; i < 100; i++) recordGameStep('turn_attempted');
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledTimes(2);
   recordGameStep('game_started');
   for (let i = 0; i < 3; i++) {
     recordGameStep('turn_attempted');
@@ -155,7 +154,6 @@ it('counts one attempt even after failed delivery, retries and a new campaign', 
   expect(batches.map((batch) => batch.events[0].name)).toEqual([
     undefined,
     'historia.game_started',
-    'historia.turn_attempted',
     'historia.turn_advanced',
     'historia.third_turn_advanced',
   ]);
@@ -164,7 +162,7 @@ it('counts one attempt even after failed delivery, retries and a new campaign', 
       event_id: expect.any(String),
       timestamp: expect.any(Number),
       type: 'event',
-      name: 'historia.turn_attempted',
+      name: 'historia.turn_advanced',
       path: '/play',
     },
   ]);

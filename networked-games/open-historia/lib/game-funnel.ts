@@ -28,7 +28,8 @@ export function beginGameVisit(traffic: string) {
 }
 
 export function recordGameStep(step: Step) {
-  if (!visit) return;
+  // Keep the staged attempt signal local until its additional ingest cost is approved.
+  if (!visit || step === 'turn_attempted') return;
   // Starts and successful restores reset the streak even when their own event was sent.
   if (step === 'game_started' || step === 'game_resumed') visit.turns = 0;
   let milestone: Milestone = step;
