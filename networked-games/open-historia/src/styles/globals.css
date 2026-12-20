@@ -626,6 +626,20 @@ body,
   }
 }
 
+/* Leave the full Advance button visible when the keyboard reduces the viewport. */
+@media (max-height: 360px) {
+  #campaign-panel-orders {
+    max-height: calc(100dvh - 8px);
+    scroll-padding-top: 56px;
+  }
+  #campaign-panel-orders .campaign-panel-heading {
+    padding-block: 3px;
+  }
+  #campaign-panel-orders .campaign-panel-content {
+    padding-block: 4px;
+  }
+}
+
 .council-dispatch {
   position: absolute;
   z-index: 9;

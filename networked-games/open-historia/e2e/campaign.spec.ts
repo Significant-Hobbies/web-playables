@@ -964,6 +964,19 @@ test('Orders opens at the latest saved dispatch after reload', async ({ page }) 
   await expect.poll(offset).toBeLessThan(-32);
 });
 
+test('Orders keeps Queue and Advance visible when typing on a short phone', async ({ page }) => {
+  await startCampaign(page);
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  await input.focus();
+  await page.setViewportSize({ width: 320, height: 268 });
+  await input.fill('Protect ports');
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Queue', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('button', { name: /^advance$/i })).toBeInViewport({ ratio: 1 });
+});
+
 test('Short Orders panels keep suggestions reachable above the input', async ({
   page,
   isMobile,
