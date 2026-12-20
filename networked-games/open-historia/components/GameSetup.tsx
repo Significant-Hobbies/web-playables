@@ -377,8 +377,8 @@ export default function GameSetup({ provinces, onStartGame, onBack, preset }: Ga
             <h1 className="font-[var(--font-playfair)] text-2xl font-bold text-white tracking-wide">
               {preset?.scenarioName || 'Custom Scenario'}
             </h1>
-            <span className="text-[10px] uppercase tracking-widest text-amber-500 font-bold mt-0.5">
-              Configure
+            <span className="mt-0.5 text-xs font-semibold text-amber-400">
+              Difficulty · {difficulty}
             </span>
           </div>
           <div className="px-2 py-1 bg-amber-500/10 rounded text-[10px] font-mono text-amber-500 border border-amber-500/20">
