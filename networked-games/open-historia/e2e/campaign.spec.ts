@@ -986,5 +986,16 @@ test('Short Orders panels keep suggestions reachable above the input', async ({
   await expect(last).toBeInViewport({ ratio: 0.95, timeout: 3000 });
   await input.press('Enter');
   await expect(input).toHaveValue('Wait / Advance Time by');
+  await page.setViewportSize({ width: 768, height: 320 });
+  await input.fill('M');
+  await input.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect
+    .poll(() =>
+      first.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(rect.left + 8, rect.top + 3));
+      })
+    )
+    .toBe(true);
   await expect(page.getByText('No orders queued')).toBeVisible();
 });

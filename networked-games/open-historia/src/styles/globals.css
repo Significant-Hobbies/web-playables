@@ -476,6 +476,10 @@ body,
   color: #e2e8f0;
   overflow: auto;
 }
+/* Keep focused commands and suggestions below the sticky Orders heading. */
+#campaign-panel-orders {
+  scroll-padding-top: 4.5rem;
+}
 .campaign-panel::backdrop {
   background: #020617b8;
   backdrop-filter: blur(5px);
