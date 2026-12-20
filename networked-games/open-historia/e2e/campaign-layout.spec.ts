@@ -343,7 +343,7 @@ test('Back to scenarios restores the filtered card without trapping later choice
   await page.getByRole('button', { name: 'Back to scenarios' }).click();
   await expect(history).toHaveAttribute('aria-pressed', 'true');
   await expect(viking).toBeFocused();
-  await expect(viking).toBeInViewport({ ratio: 0.8 });
+  await expect(viking).toBeInViewport({ ratio: 0.98 });
   await page.getByRole('button', { name: /^Modern/i }).click();
   await expect(viking).toHaveCount(0);
   const next = grid.getByRole('button').first();

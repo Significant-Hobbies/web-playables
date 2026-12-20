@@ -529,7 +529,7 @@ export default function PresetBrowser({
         <div
           ref={scrollRef}
           data-category={activeCategory}
-          className="scenario-grid-scroll shrink-0 px-4 sm:px-8 md:px-12 lg:px-20 pb-4 lg:min-h-48 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:touch-pan-y lg:scroll-smooth setup-scroll"
+          className="scenario-grid-scroll shrink-0 px-4 sm:px-8 md:px-12 lg:px-20 pb-4 lg:min-h-80 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:touch-pan-y lg:scroll-smooth setup-scroll"
         >
           {presets.length === 0 ? (
             <div className="flex items-center justify-center h-48 text-slate-600 text-sm">
