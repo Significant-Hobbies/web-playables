@@ -1,3 +1,4 @@
+import { confirmDeleteSave } from '@/lib/confirm-delete-save';
 import { recordGameStep } from '@/lib/game-funnel';
 import CouncilDispatch from './CouncilDispatch';
 import CampaignCloudPanel from './CampaignCloudPanel';
@@ -779,6 +780,8 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (!confirmDeleteSave(s, game.getNationLabel(s.gameConfig.playerNationId)))
+                          return;
                         setDeleteError(null);
                         try {
                           await game.handleDeleteSavedGame(s.id);

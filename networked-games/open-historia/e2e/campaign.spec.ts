@@ -103,6 +103,55 @@ test('compact picker uses one scenario scroll and keeps footer actions reachable
   expect(await grid.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 });
 
+test('both save menus require confirmation and preserve other campaigns', async ({ page }) => {
+  await startCampaign(page);
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  const original = await page.evaluate(() => {
+    const key = 'open_historia_saves';
+    const [save] = JSON.parse(localStorage.getItem(key)!);
+    const older = {
+      ...save,
+      id: 'older',
+      timestamp: save.timestamp - 60000,
+      gameState: { ...save.gameState, turn: 1938 },
+    };
+    localStorage.setItem(key, JSON.stringify([save, older]));
+    return save.id;
+  });
+  const ids = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem('open_historia_saves')!).map((s: { id: string }) => s.id)
+    );
+  const prompts: string[] = [];
+  let accept = false;
+  page.on('dialog', async (dialog) => {
+    prompts.push(dialog.message());
+    if (accept) await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await page.goto('/play');
+  await page.getByTitle('Delete save').first().click();
+  expect(prompts[0]).toContain('United Kingdom, year 1939');
+  expect(await ids()).toEqual([original, 'older']);
+  await page.getByRole('button', { name: /^Resume .*Year/ }).click();
+  await showPanel(page, 'Menu');
+  await page.getByRole('button', { name: /^Saves /i }).click();
+  const remove = page.getByRole('button', { name: /^delete$/i }).last();
+  await remove.click();
+  expect(prompts[1]).toContain('United Kingdom, year 1938');
+  expect(await ids()).toContain('older');
+  accept = true;
+  await remove.click();
+  expect(prompts[2]).toEqual(prompts[1]);
+  await expect.poll(ids).not.toContain('older');
+  expect(await ids()).toContain(original);
+  await page.goto('/play');
+  await page.getByRole('button', { name: /^Resume .*Year/ }).click();
+  await showPanel(page, 'Orders');
+  await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
+});
+
 test('returning players can resume the newest campaign and still reach scenarios', async ({
   page,
 }) => {
