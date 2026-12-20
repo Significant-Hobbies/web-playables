@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { SavedGame } from '@/lib/game-storage';
 import { getPresetsByCategory, PRESET_CATEGORIES, PRESETS } from '@/lib/presets';
@@ -12,7 +12,8 @@ import UserMenu from './UserMenu';
 // Props
 // ---------------------------------------------------------------------------
 interface PresetBrowserProps {
-  onSelectPreset: (preset: Preset) => void;
+  returnTo?: { category: string; id: string };
+  onSelectPreset: (preset: Preset, category?: string) => void;
   onCustomScenario: () => void;
   savedGames?: SavedGame[];
   savesLoading?: boolean;
@@ -159,20 +160,23 @@ interface PresetCardProps {
   preset: Preset;
   index: number;
   onSelect: (preset: Preset) => void;
+  immediate: boolean;
 }
 
-function PresetCard({ preset, index, onSelect }: PresetCardProps) {
-  const [visible, setVisible] = useState(false);
+function PresetCard({ preset, index, onSelect, immediate }: PresetCardProps) {
+  const [visible, setVisible] = useState(immediate);
   const diff = DIFFICULTY_STYLES[preset.difficulty] ?? DIFFICULTY_STYLES.Realistic;
 
   useEffect(() => {
+    if (immediate) return;
     const timer = setTimeout(() => setVisible(true), 60 + index * 50);
     return () => clearTimeout(timer);
-  }, [index]);
+  }, [index, immediate]);
 
   return (
     <button
       type="button"
+      data-preset-id={preset.id}
       onClick={() => onSelect(preset)}
       className={`group relative flex flex-col text-left bg-slate-900/70 border border-slate-700/40 rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 ease-out hover:-translate-y-1 hover:border-amber-600/40 hover:shadow-xl hover:shadow-amber-900/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
       style={{
@@ -253,6 +257,7 @@ function PresetCard({ preset, index, onSelect }: PresetCardProps) {
 // Main component
 // ---------------------------------------------------------------------------
 export default function PresetBrowser({
+  returnTo,
   onSelectPreset,
   onCustomScenario,
   savedGames,
@@ -263,7 +268,7 @@ export default function PresetBrowser({
   authSession,
   onRefreshSavedGames,
 }: PresetBrowserProps) {
-  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [activeCategory, setActiveCategory] = useState<string>(returnTo?.category ?? 'all');
   const [headerVisible, setHeaderVisible] = useState(false);
   const [tabsVisible, setTabsVisible] = useState(false);
   const [footerVisible, setFooterVisible] = useState(false);
@@ -295,12 +300,19 @@ export default function PresetBrowser({
 
   const presets = filteredPresets();
 
-  // Reset scroll when category changes
-  useEffect(() => {
-    if (scrollRef.current?.dataset.category === activeCategory) {
-      scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, [activeCategory]);
+  // Setup replaces this list. Restore the card once, after the saved-games
+  // section above it has settled, without persisting a position across visits.
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (!returnTo || restored.current || savesLoading) return;
+    const card = scrollRef.current?.querySelector<HTMLButtonElement>(
+      `[data-preset-id="${CSS.escape(returnTo.id)}"]`
+    );
+    if (!card) return;
+    restored.current = true;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [returnTo, savesLoading]);
 
   const hasCampaigns = Boolean(savedGames?.length && onLoadSavedGame && onDeleteSavedGame);
   const showSaveSection = savesLoading || hasCampaigns;
@@ -474,13 +486,19 @@ export default function PresetBrowser({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveCategory(tab.id)}
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    if (!isActive) {
+                      setActiveCategory(tab.id);
+                      scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+                    }
+                  }}
                   title={tab.description}
-                  className={`relative px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-xl transition-all duration-250 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${isActive ? 'text-amber-300 bg-amber-900/20 border border-amber-700/40' : 'text-slate-600 hover:text-slate-400 border border-transparent hover:border-slate-700/30 hover:bg-slate-800/20'}`}
+                  className={`relative px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-xl transition-all duration-250 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${isActive ? 'text-amber-300 bg-amber-900/20 border border-amber-700/40' : 'text-slate-400 hover:text-slate-200 border border-transparent hover:border-slate-700/30 hover:bg-slate-800/20'}`}
                 >
                   {tab.name}
                   <span
-                    className={`ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded-full ${isActive ? 'bg-amber-800/40 text-amber-400' : 'bg-slate-800/60 text-slate-600'}`}
+                    className={`ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded-full ${isActive ? 'bg-amber-800/40 text-amber-400' : 'bg-slate-800/60 text-slate-400'}`}
                   >
                     {count}
                   </span>
@@ -511,7 +529,7 @@ export default function PresetBrowser({
         <div
           ref={scrollRef}
           data-category={activeCategory}
-          className="scenario-grid-scroll shrink-0 px-4 sm:px-8 md:px-12 lg:px-20 pb-4 lg:min-h-48 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:touch-pan-y lg:scroll-smooth setup-scroll"
+          className="scenario-grid-scroll shrink-0 px-4 sm:px-8 md:px-12 lg:px-20 pb-4 lg:min-h-80 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden lg:touch-pan-y lg:scroll-smooth setup-scroll"
         >
           {presets.length === 0 ? (
             <div className="flex items-center justify-center h-48 text-slate-600 text-sm">
@@ -520,7 +538,13 @@ export default function PresetBrowser({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 max-w-6xl mx-auto pt-2 pb-6">
               {presets.map((preset, i) => (
-                <PresetCard key={preset.id} preset={preset} index={i} onSelect={onSelectPreset} />
+                <PresetCard
+                  key={preset.id}
+                  preset={preset}
+                  index={i}
+                  immediate={!!returnTo}
+                  onSelect={(item) => onSelectPreset(item, activeCategory)}
+                />
               ))}
             </div>
           )}
