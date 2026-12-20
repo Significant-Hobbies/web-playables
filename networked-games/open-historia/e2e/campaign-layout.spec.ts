@@ -219,6 +219,24 @@ test('branched timeline targets remain separate inside the modal after reload', 
   }
 });
 
+test('sample difficulty stays visible before launch on short phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/play');
+  await page.getByRole('button', { name: /Start exploring/i }).click();
+  await page.getByRole('button', { name: 'United Kingdom', exact: true }).click();
+  const summary = page.locator('header').getByText(/^Difficulty ·/);
+  const launch = page.getByRole('button', { name: 'Initialize Simulation' });
+  await expect(summary).toHaveText('Difficulty · Hardcore');
+  await expect(summary).toBeInViewport({ ratio: 1 });
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  const easy = page.getByRole('button', { name: /Easy/ });
+  await easy.click();
+  await expect(easy).toHaveAttribute('aria-pressed', 'true');
+  await expect(summary).toHaveText('Difficulty · Easy');
+  await expect(summary).toBeInViewport({ ratio: 1 });
+  await expect(launch).toBeEnabled();
+});
+
 test('short phone setup keeps nations reachable and accepts complete years', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/play');
