@@ -133,6 +133,9 @@ test('both save menus require confirmation and preserve other campaigns', async 
   await page.goto('/play');
   await page.getByTitle('Delete save').first().click();
   expect(prompts[0]).toContain('United Kingdom, year 1939');
+  const exported = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).first().click();
+  expect((await exported).suggestedFilename()).toBe('open-historia-united-kingdom-y1939.json');
   expect(await ids()).toEqual([original, 'older']);
   await page.getByRole('button', { name: /^Resume .*Year/ }).click();
   await showPanel(page, 'Menu');
@@ -150,6 +153,68 @@ test('both save menus require confirmation and preserve other campaigns', async 
   await page.getByRole('button', { name: /^Resume .*Year/ }).click();
   await showPanel(page, 'Orders');
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
+
+  await page.goto('/play');
+  await page.getByTitle('Delete save').first().click();
+  expect(prompts[3]).toContain('manual save for United Kingdom, year 1939');
+  await expect.poll(ids).not.toContain(original);
+});
+
+test('cancelling a cloud autosave deletion leaves the remote campaign alone', async ({ page }) => {
+  await page.route('**/api/auth/get-session', async (route) => {
+    await route.fulfill({
+      json: {
+        user: {
+          id: 'fixture-alice',
+          name: 'Fixture player',
+          email: 'fixture@example.test',
+          emailVerified: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        session: {
+          id: 'fixture-session',
+          userId: 'fixture-alice',
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+      },
+    });
+  });
+  await page.route('**/api/player', (route) =>
+    route.fulfill({ json: { user: { id: 'fixture-alice' }, csrfToken: 'fixture-csrf' } })
+  );
+  const requests: string[] = [];
+  await page.route('**/api/saves**', (route) => {
+    const request = route.request();
+    requests.push(request.method() + ' ' + new URL(request.url()).pathname);
+    return route.fulfill({
+      json: {
+        saves: [
+          {
+            id: 'autosave',
+            timestamp: Date.now(),
+            turn: 1940,
+            playerNationId: '250',
+            scenario: 'World War II',
+            difficulty: 'Hardcore',
+          },
+        ],
+      },
+    });
+  });
+  await page.goto('/play');
+  const remove = page.getByRole('button', { name: 'Delete save for France, year 1940' });
+  await expect(remove).toBeVisible();
+  const count = requests.length;
+  let prompt = '';
+  page.once('dialog', async (dialog) => {
+    prompt = dialog.message();
+    await dialog.dismiss();
+  });
+  await remove.click();
+  expect(prompt).toContain('autosave for France, year 1940');
+  await expect(remove).toBeVisible();
+  expect(requests.slice(count)).toEqual([]);
 });
 
 test('returning players can resume the newest campaign and still reach scenarios', async ({
