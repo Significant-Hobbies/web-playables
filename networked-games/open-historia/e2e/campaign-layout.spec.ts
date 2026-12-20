@@ -330,3 +330,27 @@ test('a returning player can read the latest dispatch and reopen Orders from the
   );
   expect(requests).toBe(1);
 });
+
+test('Back to scenarios restores the filtered card without trapping later choices', async ({
+  page,
+}) => {
+  await page.goto('/play');
+  const history = page.getByRole('button', { name: /^Historical/i });
+  await history.click();
+  const grid = page.locator('.scenario-grid-scroll');
+  const viking = grid.getByRole('button', { name: /The Viking Age/ });
+  await viking.click();
+  await page.getByRole('button', { name: 'Back to scenarios' }).click();
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
+  await expect(viking).toBeFocused();
+  await expect(viking).toBeInViewport({ ratio: 0.8 });
+  await page.getByRole('button', { name: /^Modern/i }).click();
+  await expect(viking).toHaveCount(0);
+  const next = grid.getByRole('button').first();
+  await expect(next).toBeInViewport();
+  await next.click();
+  await page.getByRole('button', { name: 'Back to scenarios' }).click();
+  await expect(next).toBeFocused();
+  await page.reload();
+  await expect(grid).toHaveAttribute('data-category', 'all');
+});

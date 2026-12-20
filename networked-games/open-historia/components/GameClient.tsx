@@ -98,6 +98,7 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
   const game = useGameState(initialGameId);
   const { relations, setRelations } = game;
 
+  const [pickerReturn, setPickerReturn] = useState<{ category: string; id: string }>();
   const trackedInitialResume = useRef<string | null>(null);
   useEffect(() => {
     trackedInitialResume.current = trackInitialResumeOnce(
@@ -279,6 +280,7 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
   const handleSaveAndExit = useCallback(async () => {
     if (turn.processingTurn || !(await save.handleSaveAndExit())) return;
     setPanel(null);
+    setPickerReturn(undefined);
     game.setGameConfig(null);
     game.setGameState(null);
     game.setShowPresets(true);
@@ -331,11 +333,14 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
   if (game.showPresets && !game.gameConfig) {
     return (
       <PresetBrowser
-        onSelectPreset={(preset) => {
+        returnTo={pickerReturn}
+        onSelectPreset={(preset, category) => {
+          setPickerReturn(category ? { category, id: preset.id } : undefined);
           game.handleSelectPreset(preset);
           recordGameStep('scenario_selected');
         }}
         onCustomScenario={() => {
+          setPickerReturn(undefined);
           game.handleCustomScenario();
           recordGameStep('scenario_selected');
         }}
