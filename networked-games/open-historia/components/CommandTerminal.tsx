@@ -64,9 +64,14 @@ export default function CommandTerminal({
       // Only consume new entries once the dialog has a layout. A restored
       // campaign can already have a dispatch when Orders first opens.
       const tail = previousTail.current;
-      previousTail.current = logs.at(-1)?.id;
+      const latest = logs.at(-1)?.id;
+      if (latest === tail) return;
+      previousTail.current = latest;
       // The log is capped, so compare IDs even when the length is unchanged.
       for (let i = logs.length - 1; i >= 0 && logs[i].id !== tail; i--) {
+        // Keep the latest queued command or failure visible on restore.
+        // World updates belonging to a report still start at its first line.
+        if (logs[i].type === 'command' || logs[i].type === 'error') break;
         if (!logs[i].narrative) continue;
         const entry = viewport.children[i];
         if (!entry) break;
@@ -97,11 +102,14 @@ export default function CommandTerminal({
   }, [input]);
 
   const suggestionRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (showSuggestions && selectedSuggestionIndex >= 0) {
+  // Typing can open the list while the sticky heading covers its first row.
+  // Reveal that row without selecting it or changing what Enter queues.
+  const visibleSuggestion = filteredSuggestions[Math.max(0, selectedSuggestionIndex)];
+  useLayoutEffect(() => {
+    if (showSuggestions && visibleSuggestion) {
       suggestionRef.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [showSuggestions, selectedSuggestionIndex]);
+  }, [showSuggestions, visibleSuggestion]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,7 +319,7 @@ export default function CommandTerminal({
             <button
               type="button"
               key={suggestion}
-              ref={idx === selectedSuggestionIndex ? suggestionRef : undefined}
+              ref={suggestion === visibleSuggestion ? suggestionRef : undefined}
               tabIndex={-1}
               className={`w-full text-left px-4 py-2 cursor-pointer transition-colors ${
                 idx === selectedSuggestionIndex

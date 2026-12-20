@@ -999,3 +999,55 @@ test('Short Orders panels keep suggestions reachable above the input', async ({
     .toBe(true);
   await expect(page.getByText('No orders queued')).toBeVisible();
 });
+
+test('Restoring a queued order shows it instead of the preceding long dispatch', async ({
+  page,
+}) => {
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({
+      json: { message: 'Port report. ' + 'The fleet has arrived. '.repeat(90), updates: [] },
+    })
+  );
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await panel.getByRole('button', { name: /^advance$/i }).click();
+  await expect(panel.getByText(/^Port report/)).toBeVisible();
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  await input.fill('Send relief to the harbor.');
+  await input.press('Enter');
+  const feedback = panel.getByText('Order queued. Click Advance to execute.').last();
+  await expect(feedback).toBeInViewport();
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(panel.getByText('1 order queued')).toBeVisible();
+  await expect(feedback).toBeInViewport({ ratio: 0.95, timeout: 3000 });
+});
+
+test('Orders suggestions clear the sticky heading after scrolling to the footer', async ({
+  page,
+}) => {
+  await startCampaign(page);
+  await page.setViewportSize({ width: 768, height: 320 });
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  await input.fill('Inspect the docks.');
+  await input.press('Enter');
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await input.focus();
+  await input.press('M');
+  const first = panel.getByRole('button', { name: 'Form alliance with' });
+  await expect
+    .poll(
+      () =>
+        first.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.left + 8, rect.top + 3));
+        }),
+      { timeout: 3000 }
+    )
+    .toBe(true);
+});
