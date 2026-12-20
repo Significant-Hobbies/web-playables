@@ -10,9 +10,11 @@ Canonical: https://historia.aliveville.com/pax-historia-alternative
 
 Play free as a guest in your browser. No account or API key required. Shared AI is subject to availability and usage limits.
 
-Choose a scenario and nation, then select **Initialize Simulation**. In **Orders**, type “Offer our neighbors a grain trade deal.” Press **Enter** to queue it, then select **Advance**.
+[Start or resume a campaign](https://historia.aliveville.com/play)[Compare](https://historia.aliveville.com/pax-historia-alternative#compare)
 
-[Choose a scenario](https://historia.aliveville.com/play)[Compare](https://historia.aliveville.com/pax-historia-alternative#compare)
+Returning as a guest? Use the same browser and select **Resume**.
+
+Choose a scenario and nation, then select **Initialize Simulation**. In **Orders**, type “Offer our neighbors a grain trade deal.” Press **Enter** to queue it, then select **Advance**.
 
 ### Plain-English grand strategy
 
