@@ -927,3 +927,39 @@ test('Orders shows the beginning of a long dispatch and follows later feedback',
   await expect(panel.getByText('The council accepts.')).toBeInViewport();
   expect(replies).toBe(2);
 });
+
+test('Orders opens at the latest saved dispatch after reload', async ({ page }) => {
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({
+      json: {
+        message: 'Restored port report. ' + 'The fleet has arrived. '.repeat(90),
+        updates: [],
+      },
+    })
+  );
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await panel.getByRole('button', { name: /^advance$/i }).click();
+  const report = panel.getByText(/^Restored port report/);
+  await expect(report).toBeVisible();
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(report).toBeVisible();
+  const offset = () =>
+    report.evaluate((entry) => {
+      const frame = entry.parentElement?.getBoundingClientRect();
+      if (!frame) throw new Error('Missing log viewport');
+      return Math.round(entry.getBoundingClientRect().top - frame.top);
+    });
+  await expect.poll(offset).toBeGreaterThanOrEqual(0);
+  await expect.poll(offset).toBeLessThan(32);
+  await report.evaluate((entry) => {
+    entry.parentElement?.scrollBy(0, 80);
+  });
+  await expect.poll(offset).toBeLessThan(-32);
+  await panel.getByRole('button', { name: 'Back to the map' }).click();
+  await showPanel(page, 'Orders');
+  await expect.poll(offset).toBeLessThan(-32);
+});

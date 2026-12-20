@@ -56,23 +56,38 @@ export default function CommandTerminal({
     prevLogCountRef.current = logs.length;
   }, [logs.length]);
 
-  const previousTail = useRef(logs.at(-1)?.id);
+  const previousTail = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const viewport = logViewportRef.current;
     if (!viewport) return;
-    // The log is capped, so a new turn can arrive without changing its length.
-    // Keep the beginning of the dispatch visible even with event summaries below it.
-    const tail = previousTail.current;
-    previousTail.current = logs.at(-1)?.id;
-    for (let i = logs.length - 1; i >= 0 && logs[i].id !== tail; i--) {
-      if (!logs[i].narrative) continue;
-      const entry = viewport.children[i];
-      if (!entry) break;
-      viewport.scrollTop +=
-        entry.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 12;
+    const positionLog = () => {
+      // Only consume new entries once the dialog has a layout. A restored
+      // campaign can already have a dispatch when Orders first opens.
+      const tail = previousTail.current;
+      previousTail.current = logs.at(-1)?.id;
+      // The log is capped, so compare IDs even when the length is unchanged.
+      for (let i = logs.length - 1; i >= 0 && logs[i].id !== tail; i--) {
+        if (!logs[i].narrative) continue;
+        const entry = viewport.children[i];
+        if (!entry) break;
+        viewport.scrollTop +=
+          entry.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 12;
+        return;
+      }
+      viewport.scrollTop = viewport.scrollHeight;
+    };
+
+    if (viewport.clientHeight) {
+      positionLog();
       return;
     }
-    viewport.scrollTop = viewport.scrollHeight;
+    const observer = new ResizeObserver(() => {
+      if (!viewport.clientHeight) return;
+      observer.disconnect();
+      positionLog();
+    });
+    observer.observe(viewport);
+    return () => observer.disconnect();
   }, [logs]);
 
   // Derived state for suggestions
