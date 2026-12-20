@@ -164,11 +164,11 @@ export default function CommandTerminal({
   };
 
   return (
-    <div className="campaign-terminal relative w-[32rem] max-w-[90vw] h-64 bg-slate-950/90 border border-slate-700 rounded-lg shadow-2xl flex flex-col font-mono text-sm overflow-hidden backdrop-blur-md">
+    <div className="campaign-terminal relative w-[32rem] max-w-[90vw] h-64 bg-slate-950/90 border border-slate-700 rounded-lg shadow-2xl grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto] font-mono text-sm overflow-hidden backdrop-blur-md">
       {/* Log Display */}
       <div
         ref={logViewportRef}
-        className="flex-1 overflow-y-auto p-4 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent"
+        className="col-start-1 row-start-1 overflow-y-auto p-4 space-y-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent"
       >
         {logs.length === 0 && (
           <div className="text-slate-500 italic">History awaits your command...</div>
@@ -304,38 +304,38 @@ export default function CommandTerminal({
         )}
       </div>
 
+      {/* Suggestions Dropdown */}
+      {showSuggestions && filteredSuggestions.length > 0 && (
+        <div className="col-start-1 row-start-1 z-10 mx-2 min-h-0 self-end bg-slate-900/95 border border-slate-700 rounded-lg shadow-xl backdrop-blur-md max-h-[min(12rem,100%)] overflow-y-auto">
+          {filteredSuggestions.map((suggestion, idx) => (
+            <button
+              type="button"
+              key={suggestion}
+              ref={idx === selectedSuggestionIndex ? suggestionRef : undefined}
+              tabIndex={-1}
+              className={`w-full text-left px-4 py-2 cursor-pointer transition-colors ${
+                idx === selectedSuggestionIndex
+                  ? 'bg-amber-700/50 text-amber-200'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+              onClick={() => {
+                setInput(suggestion);
+                setHistoryIndex(-1);
+                inputRef.current?.focus();
+                setShowSuggestions(false);
+              }}
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Input Area */}
       <form
         onSubmit={handleSubmit}
-        className="relative border-t border-slate-800 p-2 bg-slate-900/50"
+        className="col-start-1 row-start-2 border-t border-slate-800 p-2 bg-slate-900/50"
       >
-        {/* Suggestions Dropdown */}
-        {showSuggestions && filteredSuggestions.length > 0 && (
-          <div className="absolute bottom-full left-2 right-2 w-auto bg-slate-900/95 border border-slate-700 rounded-lg shadow-xl backdrop-blur-md max-h-48 overflow-y-auto">
-            {filteredSuggestions.map((suggestion, idx) => (
-              <button
-                type="button"
-                key={suggestion}
-                ref={idx === selectedSuggestionIndex ? suggestionRef : undefined}
-                tabIndex={-1}
-                className={`w-full text-left px-4 py-2 cursor-pointer transition-colors ${
-                  idx === selectedSuggestionIndex
-                    ? 'bg-amber-700/50 text-amber-200'
-                    : 'text-slate-300 hover:bg-slate-800'
-                }`}
-                onClick={() => {
-                  setInput(suggestion);
-                  setHistoryIndex(-1);
-                  inputRef.current?.focus();
-                  setShowSuggestions(false);
-                }}
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="flex items-center gap-2">
           <span className="text-amber-500 font-bold animate-pulse">&gt;</span>
           <input

@@ -963,3 +963,28 @@ test('Orders opens at the latest saved dispatch after reload', async ({ page }) 
   await showPanel(page, 'Orders');
   await expect.poll(offset).toBeLessThan(-32);
 });
+
+test('Short Orders panels keep suggestions reachable above the input', async ({
+  page,
+  isMobile,
+}) => {
+  await startCampaign(page);
+  await page.setViewportSize({ width: 320, height: 320 });
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  const first = page.getByRole('button', { name: 'Form alliance with' });
+  const last = page.getByRole('button', { name: 'Wait / Advance Time by' });
+  await input.fill('M');
+  await expect(first).toBeInViewport({ ratio: 0.95, timeout: 3000 });
+  await expect(page.getByRole('button', { name: 'Queue', exact: true })).toBeInViewport({
+    ratio: 0.95,
+  });
+  if (isMobile) await first.tap();
+  else await first.click();
+  await expect(input).toHaveValue('Form alliance with');
+  await input.fill('M');
+  await input.press('ArrowUp');
+  await expect(last).toBeInViewport({ ratio: 0.95, timeout: 3000 });
+  await input.press('Enter');
+  await expect(input).toHaveValue('Wait / Advance Time by');
+  await expect(page.getByText('No orders queued')).toBeVisible();
+});
