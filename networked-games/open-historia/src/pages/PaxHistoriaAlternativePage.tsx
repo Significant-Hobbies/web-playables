@@ -43,32 +43,26 @@ const PICKS = [
 export default function PaxHistoriaAlternativePage() {
   return (
     <div className="h-screen overflow-y-auto bg-[#0B0F19] text-slate-200">
-      <header className="mx-auto max-w-5xl px-5 pt-10 pb-6 text-center sm:pt-20 sm:pb-10">
+      <header className="mx-auto max-w-5xl px-5 pt-6 pb-6 text-center sm:pt-20 sm:pb-10">
         <Link
           to="/"
           className="text-xs uppercase tracking-[0.2em] text-amber-500/80 hover:text-amber-400"
         >
           Open Historia
         </Link>
-        <h1 className="mx-auto mt-5 max-w-3xl text-balance text-4xl font-bold leading-tight tracking-tight text-amber-400 sm:text-5xl">
+        <h1 className="mx-auto mt-5 max-w-3xl text-balance text-3xl font-bold leading-tight tracking-tight text-amber-400 sm:text-5xl">
           A free, open-source Pax Historia alternative
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-7 text-slate-300 sm:text-lg">
           Play free as a guest in your browser. No account or API key required. Shared AI is subject
           to availability and usage limits.
         </p>
-        <p className="mx-auto mt-5 max-w-xl text-pretty text-sm leading-6 text-slate-300 sm:text-base">
-          Choose a scenario and nation, then select <strong>Initialize Simulation</strong>. In{' '}
-          <strong>Orders</strong>, type{' '}
-          <span className="text-amber-300">“Offer our neighbors a grain trade deal.”</span> Press{' '}
-          <strong>Enter</strong> to queue it, then select <strong>Advance</strong>.
-        </p>
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             to="/play"
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-amber-500 sm:w-auto"
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-500 px-6 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 sm:w-auto"
           >
-            Choose a scenario
+            Start or resume a campaign
           </Link>
           <a
             href="#compare"
@@ -77,6 +71,15 @@ export default function PaxHistoriaAlternativePage() {
             Compare
           </a>
         </div>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-slate-300">
+          Returning as a guest? Use the same browser and select <strong>Resume</strong>.
+        </p>
+        <p className="mx-auto mt-5 max-w-xl text-pretty text-sm leading-6 text-slate-300 sm:text-base">
+          Choose a scenario and nation, then select <strong>Initialize Simulation</strong>. In{' '}
+          <strong>Orders</strong>, type{' '}
+          <span className="text-amber-300">“Offer our neighbors a grain trade deal.”</span> Press{' '}
+          <strong>Enter</strong> to queue it, then select <strong>Advance</strong>.
+        </p>
       </header>
 
       <section className="mx-auto max-w-5xl px-5 py-12">
@@ -137,7 +140,7 @@ export default function PaxHistoriaAlternativePage() {
         <div className="mt-7">
           <Link
             to="/play"
-            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-amber-600 px-8 text-sm font-semibold text-white transition-colors hover:bg-amber-500"
+            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-amber-500 px-8 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
           >
             Play Open Historia
           </Link>

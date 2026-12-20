@@ -44,6 +44,21 @@ async function startCampaign(page: import('@playwright/test').Page) {
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
 }
 
+test('comparison page offers play and resume above the fold on short phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/pax-historia-alternative');
+  const header = page.locator('header');
+  const play = header.getByRole('link', { name: 'Start or resume a campaign' });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  await expect(header.getByText(/subject to availability and usage limits/)).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(header).toContainText('same browser');
+  await play.click();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.getByRole('button', { name: /^war World War II/ })).toBeVisible();
+});
+
 test('compact picker uses one scenario scroll and keeps footer actions reachable', async ({
   page,
 }) => {
