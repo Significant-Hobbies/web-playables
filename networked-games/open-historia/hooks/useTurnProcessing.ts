@@ -1,4 +1,4 @@
-import { QUEUE_NOTICE, withoutQueuedOrders } from '@/lib/queued-orders';
+import { QUEUE_NOTICE, clearQueuedLog } from '@/lib/queued-orders';
 import { resolveStoryContext } from '@/lib/story-progress';
 import { useCallback, useRef, useState } from 'react';
 
@@ -85,10 +85,14 @@ export function useTurnProcessing(deps: {
 
   const clearOrders = useCallback(() => {
     if (turnInFlight.current || !pendingOrders.length) return;
-    setLogs((prev) => withoutQueuedOrders(prev, pendingOrders));
+    const clear = clearQueuedLog(logs, pendingOrders, {
+      id: uid(),
+      type: 'info',
+      text: 'Queue cleared.',
+    });
+    setLogs((prev) => clear(prev).slice(-MAX_LOGS));
     setPendingOrders([]);
-    addLog('Queue cleared.');
-  }, [addLog, pendingOrders]);
+  }, [logs, pendingOrders]);
 
   const processCommand = useCallback(
     async (cmd: string, turnOverride?: number, submittedOrders = 0) => {
