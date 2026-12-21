@@ -1,3 +1,4 @@
+import { QUEUE_NOTICE, withoutQueuedOrders } from '@/lib/queued-orders';
 import { resolveStoryContext } from '@/lib/story-progress';
 import { useCallback, useRef, useState } from 'react';
 
@@ -77,10 +78,17 @@ export function useTurnProcessing(deps: {
       if (!gameState || !gameConfig) return;
       addLog(cmd, 'command');
       setPendingOrders((prev) => [...prev, cmd]);
-      addLog('Order queued. Click Advance to execute.', 'info');
+      addLog(QUEUE_NOTICE, 'info');
     },
     [gameState, gameConfig, addLog]
   );
+
+  const clearOrders = useCallback(() => {
+    if (turnInFlight.current || !pendingOrders.length) return;
+    setLogs((prev) => withoutQueuedOrders(prev, pendingOrders));
+    setPendingOrders([]);
+    addLog('Queue cleared.');
+  }, [addLog, pendingOrders]);
 
   const processCommand = useCallback(
     async (cmd: string, turnOverride?: number, submittedOrders = 0) => {
@@ -405,6 +413,7 @@ export function useTurnProcessing(deps: {
     setCompletedStepIds,
     addLog,
     queueOrder,
+    clearOrders,
     handleNextTurn,
   };
 }

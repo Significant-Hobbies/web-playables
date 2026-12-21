@@ -639,6 +639,46 @@ test('Advance requires an explicit queue in Orders and Menu without discarding d
   expect(commands[1]).toMatch(/^No new orders\./);
 });
 
+test('Clear removes canceled orders from the next turn history but keeps completed orders', async ({
+  page,
+}) => {
+  const requests: { command: string; history: { text: string; type: string }[] }[] = [];
+  await page.route('**/api/turn', async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill(
+      requests.length === 2
+        ? { status: 503, json: { message: 'Try again later.' } }
+        : { json: { message: 'Harbor report.', updates: [] } }
+    );
+  });
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  const advance = panel.getByRole('button', { name: /^advance$/i });
+  const queue = async (text: string) => {
+    await input.fill(text);
+    await input.press('Enter');
+  };
+  await queue('Protect ports');
+  await advance.click();
+  await expect(panel.getByText('Harbor report.')).toBeVisible();
+  await queue('Protect ports');
+  await queue('Block trade');
+  await advance.click();
+  await expect(panel.getByText('Try again later.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(panel.getByText('No orders queued')).toBeVisible();
+  await expect(panel.getByText('Block trade')).toHaveCount(0);
+  await expect(panel.getByText('Queue cleared.', { exact: true })).toBeVisible();
+  await advance.click();
+  await expect.poll(() => requests.length).toBe(3);
+  expect(requests[2].command).toContain('No new orders.');
+  expect(
+    requests[2].history.filter((row) => row.type === 'command').map((row) => row.text)
+  ).toEqual(['Protect ports']);
+  expect(requests[2].history.map((row) => row.text)).toContain('Harbor report.');
+});
+
 test('Queue and Enter accept the next orders while a turn is pending', async ({ page }) => {
   const requests: string[] = [];
   let release!: () => void;
