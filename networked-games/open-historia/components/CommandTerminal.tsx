@@ -153,7 +153,7 @@ export default function CommandTerminal({
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
     const up = e.key === 'ArrowUp';
-    if (suggesting || (!up && !input && historyIndex < 0)) {
+    if (suggesting || (!up && !input.trim() && historyIndex < 0)) {
       const count = filteredSuggestions.length;
       setShowSuggestions(true);
       setSelectedSuggestionIndex((prev) =>

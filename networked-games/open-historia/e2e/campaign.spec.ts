@@ -388,6 +388,14 @@ test('Advance requires an explicit queue in Orders and Menu without discarding d
   await expect(page.getByText('No orders queued')).toBeVisible();
   expect(commands).toEqual([`ORDERS:\n1. ${first}\n2. ${second}\n\nThen Advance time by 1m.`]);
 
+  await input.fill('  ');
+  await expect(queue).toBeDisabled();
+  await input.press('ArrowDown');
+  await expect(page.locator('#order-hint')).toContainText('Enter to use');
+  await input.press('Escape');
+  await expect(input).toHaveValue('  ');
+  await expect(page.locator('#order-hint')).toContainText('↓ Suggestions');
+  await input.clear();
   await input.press('ArrowDown');
   await input.press('ArrowDown');
   await input.press('Enter');
