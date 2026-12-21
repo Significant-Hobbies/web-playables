@@ -10,6 +10,11 @@ import SavedGamesList from '@/components/SavedGamesList';
 import Timeline from '@/components/Timeline';
 import type { SavedGame } from '../game-storage';
 
+const guestFixture = new URL(
+  '../../docs/qualification/layout-2026-09-09/guest-fixture.json',
+  import.meta.url
+);
+
 // Native buttons must remain independent: nesting them makes browser parsing
 // and keyboard activation differ from the React tree.
 function expectIndependentButtons(markup: string) {
@@ -49,9 +54,7 @@ describe('check baseline accessibility regressions', () => {
   });
 
   it('keeps load, export and delete as separate native save actions', () => {
-    const save = JSON.parse(
-      readFileSync('docs/qualification/layout-2026-09-09/guest-fixture.json', 'utf8')
-    ) as SavedGame;
+    const save = JSON.parse(readFileSync(guestFixture, 'utf8')) as SavedGame;
     const markup = renderToStaticMarkup(
       createElement(SavedGamesList, {
         savedGames: [save],
@@ -102,9 +105,7 @@ describe('check baseline accessibility regressions', () => {
   });
 
   it('exposes snapshot tab stops and a named, programmatically focusable timeline', () => {
-    const save = JSON.parse(
-      readFileSync('docs/qualification/layout-2026-09-09/guest-fixture.json', 'utf8')
-    ) as SavedGame;
+    const save = JSON.parse(readFileSync(guestFixture, 'utf8')) as SavedGame;
     const markup = renderToStaticMarkup(
       createElement(Timeline, {
         snapshots: save.gameState.timeline || [],

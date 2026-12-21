@@ -160,7 +160,7 @@ test('both save menus require confirmation and preserve other campaigns', async 
   await expect.poll(ids).not.toContain(original);
 });
 
-test('cancelling a cloud autosave deletion leaves the remote campaign alone', async ({ page }) => {
+test('cloud autosave deletion requires confirmation in both menus', async ({ page }) => {
   await page.route('**/api/auth/get-session', async (route) => {
     await route.fulfill({
       json: {
@@ -184,23 +184,35 @@ test('cancelling a cloud autosave deletion leaves the remote campaign alone', as
     route.fulfill({ json: { user: { id: 'fixture-alice' }, csrfToken: 'fixture-csrf' } })
   );
   const requests: string[] = [];
-  await page.route('**/api/saves**', (route) => {
+  const deletes: string[] = [];
+  const autosave = {
+    id: 'autosave',
+    timestamp: Date.now(),
+    turn: 1940,
+    playerNationId: '250',
+    scenario: 'World War II',
+    difficulty: 'Hardcore',
+  };
+  const checksum = 'a'.repeat(64);
+  await page.route('**/api/saves**', async (route) => {
     const request = route.request();
-    requests.push(request.method() + ' ' + new URL(request.url()).pathname);
-    return route.fulfill({
-      json: {
-        saves: [
-          {
-            id: 'autosave',
-            timestamp: Date.now(),
-            turn: 1940,
-            playerNationId: '250',
-            scenario: 'World War II',
-            difficulty: 'Hardcore',
-          },
-        ],
-      },
-    });
+    const path = new URL(request.url()).pathname;
+    requests.push(request.method() + ' ' + path);
+    if (request.method() === 'DELETE') {
+      deletes.push(path);
+      expect(request.postDataJSON()).toMatchObject({
+        expectedRevision: 3,
+        expectedChecksum: checksum,
+      });
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === '/api/saves/autosave') {
+      return route.fulfill({ json: { save: { cloudRevision: 3, cloudChecksum: checksum } } });
+    }
+    if (request.method() === 'POST') {
+      return route.fulfill({ json: { cloudRevision: 1, cloudChecksum: checksum } });
+    }
+    return route.fulfill({ json: { saves: deletes.length ? [] : [autosave] } });
   });
   await page.goto('/play');
   const remove = page.getByRole('button', { name: 'Delete save for France, year 1940' });
@@ -215,6 +227,28 @@ test('cancelling a cloud autosave deletion leaves the remote campaign alone', as
   expect(prompt).toContain('autosave for France, year 1940');
   await expect(remove).toBeVisible();
   expect(requests.slice(count)).toEqual([]);
+
+  await startCampaign(page);
+  await showPanel(page, 'Menu');
+  await page.getByRole('button', { name: /^Saves /i }).click();
+  const france = page.getByText(/Autosave.*France/);
+  await expect(france).toBeVisible();
+  const inGame = france.locator('../..').getByRole('button', { name: /^delete$/i });
+  const prompts: string[] = [];
+  page.on('dialog', async (dialog) => {
+    prompts.push(dialog.message());
+    if (prompts.length === 1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  await inGame.click();
+  expect(prompts).toEqual([prompt]);
+  await expect(inGame).toBeVisible();
+  expect(deletes).toEqual([]);
+  await inGame.click();
+  expect(prompts).toEqual([prompt, prompt]);
+  await expect.poll(() => deletes).toEqual(['/api/saves/autosave']);
+  await expect(france).toHaveCount(0);
+  expect(deletes).toEqual(['/api/saves/autosave']);
 });
 
 test('returning players can resume the newest campaign and still reach scenarios', async ({
