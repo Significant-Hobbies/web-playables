@@ -94,6 +94,13 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [panel, setPanel] = useState<string | null>(null);
+  const orderInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (panel !== 'Orders' || !orderInput.current?.value.trim()) return;
+    // Allow the closing Menu dialog to restore focus before focusing the draft.
+    const frame = requestAnimationFrame(() => orderInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [panel]);
   captureMeasurementTraffic();
   // ── Core game state + initialization ──
   const game = useGameState(initialGameId);
@@ -391,6 +398,15 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
     [...turn.logs].reverse().find((entry) => entry.narrative)?.text || turn.storySoFar || null;
   const lastEvent = turn.events.at(-1);
   const closePanel = () => setPanel(null);
+  const advance = () => {
+    // Only explicitly queued orders enter a turn. Never advance past an unfinished draft.
+    if (orderInput.current?.value.trim()) {
+      if (panel === 'Orders') orderInput.current.focus();
+      else setPanel('Orders');
+      return;
+    }
+    turn.handleNextTurn();
+  };
 
   return (
     <main className="campaign-shell relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
@@ -562,7 +578,7 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
                 )}
                 <button
                   type="button"
-                  onClick={turn.handleNextTurn}
+                  onClick={advance}
                   disabled={turn.processingTurn}
                   className={`bg-amber-700 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold px-3 py-1 rounded transition-colors uppercase ${turn.processingTurn ? 'animate-pulse-glow' : ''}`}
                 >
@@ -592,6 +608,8 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
       <CampaignPanel name="Orders" open={panel === 'Orders'} onClose={closePanel}>
         <div className="campaign-commands absolute bottom-[140px] left-4 z-20">
           <CommandTerminal
+            key={save.currentGameId}
+            inputRef={orderInput}
             logs={turn.logs}
             onCommand={turn.queueOrder}
             processing={turn.processingTurn}
@@ -618,7 +636,7 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
             <div className="flex-1" />
             <button
               type="button"
-              onClick={turn.handleNextTurn}
+              onClick={advance}
               disabled={turn.processingTurn}
               className={`bg-amber-700 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold px-4 py-1 rounded transition-colors uppercase ${turn.processingTurn ? 'animate-pulse-glow' : ''}`}
             >
