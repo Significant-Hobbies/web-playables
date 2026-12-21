@@ -623,6 +623,12 @@ test('Advance requires an explicit queue in Orders and Menu without discarding d
   await input.press('ArrowDown');
   await input.press('Enter');
   await expect(input).toHaveValue('Send trade offer to');
+  await input.fill('  Trade  ');
+  await input.press('ArrowDown');
+  await expect(input).toHaveValue('  Trade  ');
+  await expect(page.locator('#order-hint')).toHaveText('Enter to use “Send trade offer to”.');
+  await input.press('Enter');
+  await expect(input).toHaveValue('Send trade offer to');
   await expect(page.getByText('No orders queued')).toBeVisible();
   expect(commands).toHaveLength(1);
   await input.fill('  ');

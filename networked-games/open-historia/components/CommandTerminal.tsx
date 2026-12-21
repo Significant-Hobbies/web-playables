@@ -97,8 +97,9 @@ export default function CommandTerminal({
 
   // Derived state for suggestions
   const filteredSuggestions = useMemo(() => {
-    if (input.trim().length === 0) return COMMAND_SUGGESTIONS;
-    return COMMAND_SUGGESTIONS.filter((cmd) => cmd.toLowerCase().includes(input.toLowerCase()));
+    const query = input.trim().toLowerCase();
+    if (!query) return COMMAND_SUGGESTIONS;
+    return COMMAND_SUGGESTIONS.filter((cmd) => cmd.toLowerCase().includes(query));
   }, [input]);
 
   const suggestionRef = useRef<HTMLButtonElement>(null);
