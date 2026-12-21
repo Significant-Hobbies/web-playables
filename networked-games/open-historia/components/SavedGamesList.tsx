@@ -19,7 +19,7 @@ async function downloadSave(save: SavedGame, label: string): Promise<void> {
   const fullSave =
     'provinces' in save.gameState || 'provinceOwners' in save.gameState
       ? save
-      : (await loadGame(save.id)) || save;
+      : (await loadGame(save.id, 'export')) || save;
 
   // Strip API key on the way out so users can share saves without
   // leaking credentials. game-storage.ts also persists keys, so we
