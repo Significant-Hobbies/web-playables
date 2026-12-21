@@ -103,6 +103,154 @@ test('compact picker uses one scenario scroll and keeps footer actions reachable
   expect(await grid.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 });
 
+test('both save menus require confirmation and preserve other campaigns', async ({ page }) => {
+  await startCampaign(page);
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  const original = await page.evaluate(() => {
+    const key = 'open_historia_saves';
+    const [save] = JSON.parse(localStorage.getItem(key)!);
+    const older = {
+      ...save,
+      id: 'older',
+      timestamp: save.timestamp - 60000,
+      gameState: { ...save.gameState, turn: 1938 },
+    };
+    localStorage.setItem(key, JSON.stringify([save, older]));
+    return save.id;
+  });
+  const ids = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem('open_historia_saves')!).map((s: { id: string }) => s.id)
+    );
+  const prompts: string[] = [];
+  let accept = false;
+  page.on('dialog', async (dialog) => {
+    prompts.push(dialog.message());
+    if (accept) await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await page.goto('/play');
+  await page.getByTitle('Delete save').first().click();
+  expect(prompts[0]).toContain('United Kingdom, year 1939');
+  const exported = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).first().click();
+  expect((await exported).suggestedFilename()).toBe('open-historia-united-kingdom-y1939.json');
+  expect(await ids()).toEqual([original, 'older']);
+  await page.getByRole('button', { name: /^Resume .*Year/ }).click();
+  await showPanel(page, 'Menu');
+  await page.getByRole('button', { name: /^Saves /i }).click();
+  const remove = page.getByRole('button', { name: /^delete$/i }).last();
+  await remove.click();
+  expect(prompts[1]).toContain('United Kingdom, year 1938');
+  expect(await ids()).toContain('older');
+  accept = true;
+  await remove.click();
+  expect(prompts[2]).toEqual(prompts[1]);
+  await expect.poll(ids).not.toContain('older');
+  expect(await ids()).toContain(original);
+  await page.goto('/play');
+  await page.getByRole('button', { name: /^Resume .*Year/ }).click();
+  await showPanel(page, 'Orders');
+  await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
+
+  await page.goto('/play');
+  await page.getByTitle('Delete save').first().click();
+  expect(prompts[3]).toContain('manual save for United Kingdom, year 1939');
+  await expect.poll(ids).not.toContain(original);
+});
+
+test('cloud autosave deletion requires confirmation in both menus', async ({ page }) => {
+  await page.route('**/api/auth/get-session', async (route) => {
+    await route.fulfill({
+      json: {
+        user: {
+          id: 'fixture-alice',
+          name: 'Fixture player',
+          email: 'fixture@example.test',
+          emailVerified: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        session: {
+          id: 'fixture-session',
+          userId: 'fixture-alice',
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+      },
+    });
+  });
+  await page.route('**/api/player', (route) =>
+    route.fulfill({ json: { user: { id: 'fixture-alice' }, csrfToken: 'fixture-csrf' } })
+  );
+  const requests: string[] = [];
+  const deletes: string[] = [];
+  const autosave = {
+    id: 'autosave',
+    timestamp: Date.now(),
+    turn: 1940,
+    playerNationId: '250',
+    scenario: 'World War II',
+    difficulty: 'Hardcore',
+  };
+  const checksum = 'a'.repeat(64);
+  await page.route('**/api/saves**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    requests.push(request.method() + ' ' + path);
+    if (request.method() === 'DELETE') {
+      deletes.push(path);
+      expect(request.postDataJSON()).toMatchObject({
+        expectedRevision: 3,
+        expectedChecksum: checksum,
+      });
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === '/api/saves/autosave') {
+      return route.fulfill({ json: { save: { cloudRevision: 3, cloudChecksum: checksum } } });
+    }
+    if (request.method() === 'POST') {
+      return route.fulfill({ json: { cloudRevision: 1, cloudChecksum: checksum } });
+    }
+    return route.fulfill({ json: { saves: deletes.length ? [] : [autosave] } });
+  });
+  await page.goto('/play');
+  const remove = page.getByRole('button', { name: 'Delete save for France, year 1940' });
+  await expect(remove).toBeVisible();
+  const count = requests.length;
+  let prompt = '';
+  page.once('dialog', async (dialog) => {
+    prompt = dialog.message();
+    await dialog.dismiss();
+  });
+  await remove.click();
+  expect(prompt).toContain('autosave for France, year 1940');
+  await expect(remove).toBeVisible();
+  expect(requests.slice(count)).toEqual([]);
+
+  await startCampaign(page);
+  await showPanel(page, 'Menu');
+  await page.getByRole('button', { name: /^Saves /i }).click();
+  const france = page.getByText(/Autosave.*France/);
+  await expect(france).toBeVisible();
+  const inGame = france.locator('../..').getByRole('button', { name: /^delete$/i });
+  const prompts: string[] = [];
+  page.on('dialog', async (dialog) => {
+    prompts.push(dialog.message());
+    if (prompts.length === 1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  await inGame.click();
+  expect(prompts).toEqual([prompt]);
+  await expect(inGame).toBeVisible();
+  expect(deletes).toEqual([]);
+  await inGame.click();
+  expect(prompts).toEqual([prompt, prompt]);
+  await expect.poll(() => deletes).toEqual(['/api/saves/autosave']);
+  await expect(france).toHaveCount(0);
+  expect(deletes).toEqual(['/api/saves/autosave']);
+});
+
 test('returning players can resume the newest campaign and still reach scenarios', async ({
   page,
 }) => {

@@ -1,3 +1,4 @@
+import { confirmDeleteSave } from '@/lib/confirm-delete-save';
 import type React from 'react';
 import { useRef, useState } from 'react';
 
@@ -195,6 +196,7 @@ export default function SavedGamesList({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (!confirmDeleteSave(save, nation)) return;
                     void Promise.resolve()
                       .then(() => onDelete(save.id))
                       .catch((error) =>
@@ -205,8 +207,9 @@ export default function SavedGamesList({
                         )
                       );
                   }}
-                  className="text-xs text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-slate-800/60"
+                  className="min-h-9 min-w-9 text-xs text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-slate-800/60"
                   title="Delete save"
+                  aria-label={`Delete save for ${nation}, year ${save.gameState.turn}`}
                 >
                   &#x2715;
                 </button>
