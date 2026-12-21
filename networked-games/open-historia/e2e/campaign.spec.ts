@@ -639,6 +639,96 @@ test('Advance requires an explicit queue in Orders and Menu without discarding d
   expect(commands[1]).toMatch(/^No new orders\./);
 });
 
+test('Clear removes canceled orders from the next turn history but keeps completed orders', async ({
+  page,
+}) => {
+  const requests: { command: string; history: { text: string; type: string }[] }[] = [];
+  await page.route('**/api/turn', async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill(
+      requests.length === 2
+        ? { status: 503, json: { message: 'Try again later.' } }
+        : { json: { message: 'Harbor report.', updates: [] } }
+    );
+  });
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  const advance = panel.getByRole('button', { name: /^advance$/i });
+  const queue = async (text: string) => {
+    await input.fill(text);
+    await input.press('Enter');
+  };
+  await queue('Protect ports');
+  await advance.click();
+  await expect(panel.getByText('Harbor report.')).toBeVisible();
+  await queue('Protect ports');
+  await queue('Block trade');
+  await advance.click();
+  await expect(panel.getByText('Try again later.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(panel.getByText('No orders queued')).toBeVisible();
+  await expect(panel.getByText('Block trade')).toHaveCount(0);
+  await expect(panel.getByText('Queue cleared.', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Order queued. Click Advance to execute.')).toHaveCount(1);
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('Block trade');
+  await input.fill('');
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(panel.getByText('No orders queued')).toBeVisible();
+  await expect(panel.getByText('Block trade')).toHaveCount(0);
+  await advance.click();
+  await expect.poll(() => requests.length).toBe(3);
+  expect(requests[2].command).toContain('No new orders.');
+  expect(
+    requests[2].history.filter((row) => row.type === 'command').map((row) => row.text)
+  ).toEqual(['Protect ports']);
+  expect(requests[2].history.map((row) => row.text)).toContain('Harbor report.');
+});
+
+for (const status of [200, 503]) {
+  test(`Clear after a delayed ${status} removes only outstanding orders`, async ({ page }) => {
+    let release!: () => void;
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requests: { history: { type: string; text: string }[] }[] = [];
+    await page.route('**/api/turn', async (route) => {
+      requests.push(route.request().postDataJSON());
+      await delayed;
+      await route.fulfill({ status, json: { message: 'Harbor response.', updates: [] } });
+    });
+    await startCampaign(page);
+    const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+    const input = panel.getByRole('textbox', { name: 'Enter orders' });
+    const advance = panel.getByRole('button', { name: /^advance$/i });
+    const clear = panel.getByRole('button', { name: 'Clear', exact: true });
+    await input.fill('Fund the harbor');
+    await input.press('Enter');
+    await advance.click();
+    try {
+      await expect.poll(() => requests.length).toBe(1);
+      await input.fill('Expand the port');
+      await input.press('Enter');
+      await expect(clear).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(panel.getByText('Harbor response.')).toBeVisible();
+    await clear.click();
+    await expect(panel.getByText('Expand the port')).toHaveCount(0);
+    await expect(panel.getByText('No orders queued')).toBeVisible();
+    await advance.click();
+    await expect.poll(() => requests.length).toBe(2);
+    expect(
+      requests[1].history.filter((row) => row.type === 'command').map((row) => row.text)
+    ).toEqual(status === 200 ? ['Fund the harbor'] : []);
+  });
+}
+
 test('Queue and Enter accept the next orders while a turn is pending', async ({ page }) => {
   const requests: string[] = [];
   let release!: () => void;
