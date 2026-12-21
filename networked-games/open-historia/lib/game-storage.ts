@@ -1,4 +1,4 @@
-import { checksum, normalizePayload, redactConfig } from './cloud-saves/contract';
+import { checksum, MAX_SLOTS, normalizePayload, redactConfig } from './cloud-saves/contract';
 import { isTimelineMemory } from './timeline-memory';
 import type { GameConfig, GameEvent, GameState, Province } from './types';
 
@@ -807,13 +807,25 @@ export function getLatestSave(): SavedGame | null {
 // Upload localStorage saves to cloud (migration)
 // ---------------------------------------------------------------------------
 
-export async function uploadLocalSavesToCloud(): Promise<{
+export async function uploadLocalSavesToCloud(
+  account: string,
+  selection: readonly SavedGame[]
+): Promise<{
   uploaded: number;
   alreadyPresent: number;
   conflicts: { id: string }[];
 }> {
-  const localSaves = guestSavedGames();
-  if (!localSaves.length) return { uploaded: 0, alreadyPresent: 0, conflicts: [] };
+  if (!account || account !== _accountId) throw new Error('Account changed');
+  const selected = new Map(selection.map((save) => [save.id, save]));
+  if (!selected.size || selected.size > MAX_SLOTS || selected.size !== selection.length)
+    throw new Error('Invalid campaign selection');
+  const localSaves = guestSavedGames().filter((save) => selected.has(save.id));
+  if (
+    localSaves.length !== selected.size ||
+    localSaves.some((save) => JSON.stringify(save) !== JSON.stringify(selected.get(save.id)))
+  ) {
+    throw new Error('Guest campaigns changed');
+  }
   backupLocal(null);
   const generation = _generation;
   const headers = await writeHeaders();

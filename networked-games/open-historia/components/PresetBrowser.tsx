@@ -20,7 +20,7 @@ interface PresetBrowserProps {
   onLoadSavedGame?: (saveId: string) => void;
   onDeleteSavedGame?: (saveId: string) => void;
   getNationName?: (id: string) => string;
-  authSession?: { user: { name: string; email: string } } | null;
+  authSession?: { user: { id: string; name: string; email: string } } | null;
   onRefreshSavedGames?: () => void;
 }
 
@@ -373,9 +373,20 @@ export default function PresetBrowser({
       {/* Content wrapper */}
       <div className="relative z-10 flex flex-col h-full overflow-y-auto setup-scroll">
         {/* Auth bar (top-right) */}
-        <div className="absolute top-4 right-6 z-20">
+        <div
+          className={
+            authSession?.user
+              ? 'relative z-20 shrink-0 px-4 pt-4 sm:px-6'
+              : 'absolute top-4 right-6 z-20'
+          }
+        >
           {authSession?.user ? (
-            <UserMenu user={authSession.user} onRefreshSaves={onRefreshSavedGames} />
+            <UserMenu
+              key={authSession.user.id}
+              getNationName={getNationName}
+              user={authSession.user}
+              onRefreshSaves={onRefreshSavedGames}
+            />
           ) : (
             <button
               type="button"
@@ -391,7 +402,7 @@ export default function PresetBrowser({
         {/* Header                                                            */}
         {/* ----------------------------------------------------------------- */}
         <header
-          className={`shrink-0 pt-14 pb-4 px-6 text-center select-none transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-6'}`}
+          className={`shrink-0 ${authSession?.user ? 'pt-5' : 'pt-14'} pb-4 px-6 text-center select-none transition-all duration-700 ease-out ${headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-6'}`}
         >
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 drop-shadow-lg">
             OPEN HISTORIA
