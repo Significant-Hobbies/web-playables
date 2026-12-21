@@ -1381,6 +1381,9 @@ test('explicit empty summary survives a later rewind and reload', async ({ page 
 });
 
 test('rewind waits for a pending advisor response before restoring context', async ({ page }) => {
+  // Mobile CI can spend a minute navigating both rewind attempts before the final save.
+  // Only extend the overall scenario budget. Keep the existing assertion deadlines.
+  if (test.info().project.name === 'mobile') test.setTimeout(120_000);
   let turns = 0;
   let started = false;
   let release!: () => void;
