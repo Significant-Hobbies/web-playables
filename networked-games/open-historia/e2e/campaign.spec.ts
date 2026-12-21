@@ -549,6 +549,129 @@ test('PostHog before_send sanitizes generated play-route metadata', async ({ pag
   );
 });
 
+test('Advance requires an explicit queue in Orders and Menu without discarding drafts', async ({
+  page,
+  browserName,
+}) => {
+  const commands: string[] = [];
+  await page.route('**/api/turn', async (route) => {
+    commands.push(route.request().postDataJSON().command);
+    await route.fulfill({ json: { message: 'Trade report received.', updates: [] } });
+  });
+  await startCampaign(page);
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  const queue = page.getByRole('button', { name: 'Queue', exact: true });
+  const advance = page.getByRole('button', { name: /^advance$/i });
+  const first = 'Offer our neighbors a grain trade deal.';
+  await expect(queue).toBeDisabled();
+  await input.fill(first);
+  await advance.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(first);
+  await expect(input).toHaveAccessibleDescription(/Queue or erase/);
+  // iOS WebKit can skip buttons during native Tab navigation. Neither direction
+  // may be cancelled by the input, even when the browser chooses another target.
+  for (const shiftKey of [false, true]) {
+    const allowed = await input.evaluate(
+      (el, shiftKey) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+        ),
+      shiftKey
+    );
+    expect(allowed).toBe(true);
+  }
+  if (browserName === 'chromium') {
+    await input.press('Tab');
+    await expect(queue).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(input).toBeFocused();
+  }
+  await queue.click();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await expect(page.getByText('1 order queued')).toBeVisible();
+
+  const second = 'Expand the port.';
+  await input.fill(second);
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue(first);
+  await input.press('ArrowDown');
+  await expect(input).toHaveValue(second);
+  await showPanel(page, 'Menu');
+  await advance.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(second);
+  await input.press('Enter');
+  await expect(page.getByText('2 orders queued')).toBeVisible();
+  expect(commands).toEqual([]);
+  await advance.click();
+  await expect(page.getByText('No orders queued')).toBeVisible();
+  expect(commands).toEqual([`ORDERS:\n1. ${first}\n2. ${second}\n\nThen Advance time by 1m.`]);
+
+  await input.fill('  ');
+  await expect(queue).toBeDisabled();
+  await input.press('ArrowDown');
+  await expect(page.locator('#order-hint')).toContainText('Enter to use');
+  await input.press('Escape');
+  await expect(input).toHaveValue('  ');
+  await expect(page.locator('#order-hint')).toContainText('↓ Suggestions');
+  await input.clear();
+  await input.press('ArrowDown');
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(input).toHaveValue('Send trade offer to');
+  await input.fill('  ');
+  await expect(queue).toBeDisabled();
+  await input.press('Enter');
+  await advance.click();
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[1]).toMatch(/^No new orders\./);
+});
+
+test('Queue and Enter accept the next orders while a turn is pending', async ({ page }) => {
+  const requests: string[] = [];
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/turn', async (route) => {
+    requests.push(route.request().postDataJSON().command);
+    if (requests.length === 1) await delayed;
+    await route.fulfill({ json: { message: `Report ${requests.length}.`, updates: [] } });
+  });
+  await startCampaign(page);
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  const queue = page.getByRole('button', { name: 'Queue', exact: true });
+  const advance = page.getByRole('button', { name: /^advance$/i });
+  const orders = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await input.fill('Fund the harbor');
+  await queue.click();
+  await advance.click();
+  await expect.poll(() => requests.length).toBe(1);
+  try {
+    await input.fill('Report progress');
+    await input.press('Enter');
+    await expect(input).toHaveValue('');
+    await input.fill('Expand the port');
+    await queue.click();
+    await expect(input).toHaveValue('');
+    await expect(orders.getByRole('button', { name: /^processing/i })).toBeDisabled();
+    expect(requests).toEqual(['ORDERS:\n1. Fund the harbor\n\nThen Advance time by 1m.']);
+  } finally {
+    release();
+  }
+  await expect(orders.getByText('Report 1.', { exact: true })).toBeVisible();
+  await expect(orders.getByText('2 orders queued')).toBeVisible();
+  await advance.click();
+  await expect(orders.getByText('Report 2.', { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toBe(
+    'ORDERS:\n1. Report progress\n2. Expand the port\n\nThen Advance time by 1m.'
+  );
+  await expect(orders.getByText('No orders queued')).toBeVisible();
+});
+
 test('failed turn retains orders and year; retry commits once and save reloads', async ({
   page,
 }) => {
@@ -991,4 +1114,182 @@ test('rewind waits for a pending advisor response before restoring context', asy
     () => JSON.parse(localStorage.getItem('open_historia_saves') || '[]')[0].gameState
   );
   expect(state.advisorHistory).toEqual([]);
+});
+
+test('Orders shows the beginning of a long dispatch and follows later feedback', async ({
+  page,
+}) => {
+  let replies = 0;
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({
+      json: {
+        message:
+          ++replies === 1
+            ? 'Harbor grant approved. ' + 'Rail deliveries begin next month. '.repeat(55)
+            : 'The council accepts.',
+        updates: [],
+      },
+    })
+  );
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const input = panel.getByRole('textbox', { name: /Enter orders/ });
+  const advance = panel.getByRole('button', { name: /^advance$/i });
+  await input.fill('Fund the harbor.');
+  await input.press('Enter');
+  await advance.click();
+  const dispatch = panel.getByText(/^Harbor grant approved/);
+  await expect(dispatch).toBeVisible();
+  await expect
+    .poll(() =>
+      dispatch.evaluate((entry) => {
+        const frame = entry.parentElement!.getBoundingClientRect();
+        const box = entry.getBoundingClientRect();
+        return box.height > frame.height && box.top >= frame.top && box.top < frame.top + 32;
+      })
+    )
+    .toBe(true);
+  await input.fill('Send a new proposal.');
+  await input.press('Enter');
+  await expect(panel.getByText('Order queued. Click Advance to execute.').last()).toBeInViewport();
+  await advance.click();
+  await expect(panel.getByText('The council accepts.')).toBeInViewport();
+  expect(replies).toBe(2);
+});
+
+test('Orders opens at the latest saved dispatch after reload', async ({ page }) => {
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({
+      json: {
+        message: 'Restored port report. ' + 'The fleet has arrived. '.repeat(90),
+        updates: [],
+      },
+    })
+  );
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await panel.getByRole('button', { name: /^advance$/i }).click();
+  const report = panel.getByText(/^Restored port report/);
+  await expect(report).toBeVisible();
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(report).toBeVisible();
+  const offset = () =>
+    report.evaluate((entry) => {
+      const frame = entry.parentElement?.getBoundingClientRect();
+      if (!frame) throw new Error('Missing log viewport');
+      return Math.round(entry.getBoundingClientRect().top - frame.top);
+    });
+  await expect.poll(offset).toBeGreaterThanOrEqual(0);
+  await expect.poll(offset).toBeLessThan(32);
+  await report.evaluate((entry) => {
+    entry.parentElement?.scrollBy(0, 80);
+  });
+  await expect.poll(offset).toBeLessThan(-32);
+  await panel.getByRole('button', { name: 'Back to the map' }).click();
+  await showPanel(page, 'Orders');
+  await expect.poll(offset).toBeLessThan(-32);
+});
+
+test('Orders keeps Queue and Advance visible when typing on a short phone', async ({ page }) => {
+  await startCampaign(page);
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  await input.focus();
+  await page.setViewportSize({ width: 320, height: 268 });
+  await input.fill('Protect ports');
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Queue', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('button', { name: /^advance$/i })).toBeInViewport({ ratio: 1 });
+});
+
+test('Short Orders panels keep suggestions reachable above the input', async ({
+  page,
+  isMobile,
+}) => {
+  await startCampaign(page);
+  await page.setViewportSize({ width: 320, height: 320 });
+  const input = page.getByRole('textbox', { name: 'Enter orders' });
+  const first = page.getByRole('button', { name: 'Form alliance with' });
+  const last = page.getByRole('button', { name: 'Wait / Advance Time by' });
+  await input.fill('M');
+  await expect(first).toBeInViewport({ ratio: 0.95, timeout: 3000 });
+  await expect(page.getByRole('button', { name: 'Queue', exact: true })).toBeInViewport({
+    ratio: 0.95,
+  });
+  if (isMobile) await first.tap();
+  else await first.click();
+  await expect(input).toHaveValue('Form alliance with');
+  await input.fill('M');
+  await input.press('ArrowUp');
+  await expect(last).toBeInViewport({ ratio: 0.95, timeout: 3000 });
+  await input.press('Enter');
+  await expect(input).toHaveValue('Wait / Advance Time by');
+  await page.setViewportSize({ width: 768, height: 320 });
+  await input.fill('M');
+  await input.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect
+    .poll(() =>
+      first.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(rect.left + 8, rect.top + 3));
+      })
+    )
+    .toBe(true);
+  await expect(page.getByText('No orders queued')).toBeVisible();
+});
+
+test('Restoring a queued order shows it instead of the preceding long dispatch', async ({
+  page,
+}) => {
+  await page.route('**/api/turn', (route) =>
+    route.fulfill({
+      json: { message: 'Port report. ' + 'The fleet has arrived. '.repeat(90), updates: [] },
+    })
+  );
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  await panel.getByRole('button', { name: /^advance$/i }).click();
+  await expect(panel.getByText(/^Port report/)).toBeVisible();
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  await input.fill('Send relief to the harbor.');
+  await input.press('Enter');
+  const feedback = panel.getByText('Order queued. Click Advance to execute.').last();
+  await expect(feedback).toBeInViewport();
+  await saveCampaign(page);
+  await expect(page.getByText('Game saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(panel.getByText('1 order queued')).toBeVisible();
+  await expect(feedback).toBeInViewport({ ratio: 0.95, timeout: 3000 });
+});
+
+test('Orders suggestions clear the sticky heading after scrolling to the footer', async ({
+  page,
+}) => {
+  await startCampaign(page);
+  await page.setViewportSize({ width: 768, height: 320 });
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  await input.fill('Inspect the docks.');
+  await input.press('Enter');
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await input.focus();
+  await input.press('M');
+  const first = panel.getByRole('button', { name: 'Form alliance with' });
+  await expect
+    .poll(
+      () =>
+        first.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.left + 8, rect.top + 3));
+        }),
+      { timeout: 3000 }
+    )
+    .toBe(true);
 });
