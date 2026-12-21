@@ -56,6 +56,15 @@ test('signed-in players can select a guest campaign without obscuring the title'
   expect(requests).toEqual([]);
   await trigger.click();
   await boxes.last().check();
+  await page.evaluate(() => localStorage.setItem('open_historia_saves', '[]'));
+  await submit.click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Guest campaigns changed' })
+  ).toBeVisible();
+  expect(requests).toEqual([]);
+  await page.evaluate((value) => localStorage.setItem('open_historia_saves', value), raw);
+  await trigger.click();
+  await boxes.last().check();
   await submit.click();
   await expect(page.getByRole('status').filter({ hasText: '1 uploaded' })).toBeVisible();
   expect(requests).toEqual([['save_30']]);

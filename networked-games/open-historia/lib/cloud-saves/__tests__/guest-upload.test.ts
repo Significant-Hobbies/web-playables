@@ -68,3 +68,20 @@ it('rejects stale, duplicate, oversized and cross-account selections before any 
   );
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it.each([
+  [401, 'Sign in again'],
+  [403, 'Sign in again'],
+  [429, 'Wait a minute'],
+  [413, 'Choose fewer'],
+] as const)('gives safe guidance on HTTP %i', async (status, message) => {
+  const client = await import('../../game-storage');
+  client.setAuthenticated(true, 'alice');
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(Response.json({ user: { id: 'alice' }, csrfToken: 'fixture' }))
+    .mockResolvedValueOnce(new Response('sensitive detail', { status }));
+  await expect(
+    client.uploadLocalSavesToCloud('alice', [client.guestSavedGames()[0]])
+  ).rejects.toThrow(message);
+  expect(localStorage.getItem(key)).toBe(raw);
+});

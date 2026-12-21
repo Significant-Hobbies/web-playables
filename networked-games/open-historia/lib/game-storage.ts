@@ -807,6 +807,8 @@ export function getLatestSave(): SavedGame | null {
 // Upload localStorage saves to cloud (migration)
 // ---------------------------------------------------------------------------
 
+export class GuestUploadError extends Error {}
+
 export async function uploadLocalSavesToCloud(
   account: string,
   selection: readonly SavedGame[]
@@ -815,21 +817,34 @@ export async function uploadLocalSavesToCloud(
   alreadyPresent: number;
   conflicts: { id: string }[];
 }> {
-  if (!account || account !== _accountId) throw new Error('Account changed');
+  if (!account || account !== _accountId)
+    throw new GuestUploadError('Account changed. Check your sign-in and choose your saves again.');
   const selected = new Map(selection.map((save) => [save.id, save]));
   if (!selected.size || selected.size > MAX_SLOTS || selected.size !== selection.length)
-    throw new Error('Invalid campaign selection');
-  const localSaves = guestSavedGames().filter((save) => selected.has(save.id));
-  if (
-    localSaves.length !== selected.size ||
-    localSaves.some((save) => JSON.stringify(save) !== JSON.stringify(selected.get(save.id)))
-  ) {
-    throw new Error('Guest campaigns changed');
+    throw new GuestUploadError(`Invalid campaign selection. Choose 1 to ${MAX_SLOTS} saves.`);
+  function currentSelection() {
+    const localSaves = guestSavedGames().filter((save) => selected.has(save.id));
+    if (
+      localSaves.length !== selected.size ||
+      localSaves.some((save) => JSON.stringify(save) !== JSON.stringify(selected.get(save.id)))
+    ) {
+      throw new GuestUploadError(
+        'Guest campaigns changed. Reopen Upload Saves to choose the latest copies.'
+      );
+    }
+    return localSaves;
   }
+  currentSelection();
   backupLocal(null);
   const generation = _generation;
-  const headers = await writeHeaders();
-  if (generation !== _generation) throw new Error('Account changed');
+  const headers = await writeHeaders().catch(() => {
+    throw new GuestUploadError(
+      'Could not verify your account. Check your connection and sign in again.'
+    );
+  });
+  if (generation !== _generation)
+    throw new GuestUploadError('Account changed. Check your sign-in and choose your saves again.');
+  const localSaves = currentSelection();
   const res = await cloudRequest('/api/saves/upload', {
     method: 'POST',
     headers,
@@ -837,7 +852,18 @@ export async function uploadLocalSavesToCloud(
       saves: localSaves.map((save) => ({ ...save, gameConfig: redactConfig(save.gameConfig) })),
     }),
   });
-  if (generation !== _generation) throw new Error('Account changed; guest copies kept');
+  if (generation !== _generation)
+    throw new GuestUploadError(
+      'Account changed. Check which campaigns reached the cloud before retrying.'
+    );
+  if (res.status === 401 || res.status === 403)
+    throw new GuestUploadError('Sign in again before uploading your guest campaigns.');
+  if (res.status === 429)
+    throw new GuestUploadError(
+      'Upload paused. Wait a minute, then check your cloud saves before retrying.'
+    );
+  if (res.status === 413)
+    throw new GuestUploadError('Upload too large. Choose fewer campaigns at a time.');
   if (!res.ok) throw new Error(`Upload failed: ${res.status}; guest copies kept`);
   return (await res.json()) as {
     uploaded: number;

@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 
 import { authClient } from '@/lib/auth-client';
 import { MAX_SLOTS } from '@/lib/cloud-saves/contract';
-import { guestSavedGames, uploadLocalSavesToCloud, type SavedGame } from '@/lib/game-storage';
+import {
+  GuestUploadError,
+  guestSavedGames,
+  uploadLocalSavesToCloud,
+  type SavedGame,
+} from '@/lib/game-storage';
 
 const UPLOAD_PROMPTED_KEY = 'oh_upload_prompted';
 
@@ -59,10 +64,12 @@ export default function UserMenu({ user, getNationName, onRefreshSaves }: UserMe
         `${result.uploaded} uploaded · ${result.alreadyPresent} already present${result.conflicts.length ? ` · ${result.conflicts.length} kept locally` : ''}.`
       );
       onRefreshSaves?.();
-    } catch {
+    } catch (error) {
       setFailed(true);
       setUploadResult(
-        'Upload incomplete. No guest copies were removed. Review your saves before retrying.'
+        error instanceof GuestUploadError
+          ? error.message
+          : 'Upload incomplete. No guest copies were removed. Review your saves before retrying.'
       );
     } finally {
       setUploading(false);
