@@ -74,7 +74,7 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium webkit
-      - run: pnpm exec playwright test e2e/campaign.spec.ts e2e/campaign-layout.spec.ts --project=desktop --project=mobile
+      - run: pnpm exec playwright test e2e/campaign.spec.ts e2e/campaign-layout.spec.ts e2e/guest-upload.spec.ts --project=desktop --project=mobile
       - run: pnpm cf:build
       - name: Retain Historia runtime and browser evidence
         if: always()
