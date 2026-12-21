@@ -166,7 +166,7 @@ export default function SavedGamesList({
                 <span className="block min-w-0 flex-1">
                   <span className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm text-slate-200">
                     <span className="font-medium text-amber-400">
-                      {index === 0 ? 'Resume' : isAutosave ? 'Autosave' : 'Save'}
+                      {index === 0 ? 'Resume' : 'Load'}
                     </span>
                     <span className="text-slate-700">&middot;</span>
                     <span className="text-amber-400/80 truncate">{nation}</span>
@@ -174,7 +174,7 @@ export default function SavedGamesList({
                     <span className="text-slate-300 shrink-0">Year {turn}</span>
                   </span>
                   <span className="block text-[11px] text-slate-400 mt-0.5 truncate">
-                    {date} &middot; {index === 0 && isAutosave ? 'Autosave' : difficulty} &middot;{' '}
+                    {date} &middot; {isAutosave ? 'Autosave' : difficulty} &middot;{' '}
                     {save.gameConfig.scenario.slice(0, 80)}
                   </span>
                 </span>

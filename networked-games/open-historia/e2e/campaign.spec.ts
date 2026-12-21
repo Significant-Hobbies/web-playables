@@ -151,6 +151,13 @@ test('returning players can resume the newest campaign and still reach scenarios
   await showPanel(page, 'Orders');
   await expect(page.getByRole('textbox', { name: /Enter orders/ })).toBeVisible();
   await expect(page).toHaveURL(savedUrl);
+
+  await page.goto('/play');
+  const older = campaigns.getByRole('button', { name: /^Load .*Year 1808/ });
+  await expect(older).toBeVisible();
+  await older.click();
+  await expect(page.locator('.campaign-hud')).toContainText('1808');
+  await expect(page).toHaveURL(/\/play\/older-8$/);
 });
 
 test('unavailable URL save explains recovery and preserves existing saves', async ({
