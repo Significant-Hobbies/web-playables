@@ -697,6 +697,7 @@ test('Orders shows the beginning of a long dispatch and follows later feedback',
       },
     })
   );
+  await page.setViewportSize({ width: 320, height: 568 });
   await startCampaign(page);
   const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
   const input = panel.getByRole('textbox', { name: /Enter orders/ });
@@ -715,6 +716,27 @@ test('Orders shows the beginning of a long dispatch and follows later feedback',
       })
     )
     .toBe(true);
+  const openingOffset = () =>
+    dispatch.evaluate(async (entry) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const frame = entry.parentElement;
+      if (!frame) throw new Error('Dispatch has no log viewport');
+      return entry.getBoundingClientRect().top - frame.getBoundingClientRect().top;
+    });
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect.poll(openingOffset).toBeGreaterThanOrEqual(0);
+  await dispatch.evaluate((entry) => {
+    entry.parentElement?.scrollBy(0, 160);
+  });
+  await expect.poll(openingOffset).toBeLessThan(-80);
+  // Wrapping changes the height of earlier entries. Verify the opening stays
+  // offscreen, then compare the reading position at the same width.
+  const readingPosition = await openingOffset();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect.poll(openingOffset).toBeLessThan(0);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect.poll(openingOffset).toBeCloseTo(readingPosition, 0);
+  await page.setViewportSize({ width: 320, height: 568 });
   await input.fill('Send a new proposal.');
   await input.press('Enter');
   await expect(panel.getByText('Order queued. Click Advance to execute.').last()).toBeInViewport();

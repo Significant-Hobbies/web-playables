@@ -60,6 +60,12 @@ export default function CommandTerminal({
   useLayoutEffect(() => {
     const viewport = logViewportRef.current;
     if (!viewport) return;
+    let readFraction = 0;
+    const alignOpening = (entry: Element) => {
+      const box = entry.getBoundingClientRect();
+      viewport.scrollTop +=
+        box.top - viewport.getBoundingClientRect().top - 12 + box.height * readFraction;
+    };
     const positionLog = () => {
       // Only consume new entries once the dialog has a layout. A restored
       // campaign can already have a dispatch when Orders first opens.
@@ -75,24 +81,51 @@ export default function CommandTerminal({
         if (!logs[i].narrative) continue;
         const entry = viewport.children[i];
         if (!entry) break;
-        viewport.scrollTop +=
-          entry.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 12;
-        return;
+        alignOpening(entry);
+        return entry;
       }
       viewport.scrollTop = viewport.scrollHeight;
     };
 
-    if (viewport.clientHeight) {
-      positionLog();
-      return;
-    }
-    const observer = new ResizeObserver(() => {
-      if (!viewport.clientHeight) return;
+    let opening: Element | undefined;
+    let width = 0;
+    let height = 0;
+    let alignedTop = 0;
+    const observer = new ResizeObserver(updatePosition);
+    function stop() {
       observer.disconnect();
-      positionLog();
-    });
+      viewport?.removeEventListener('scroll', onScroll);
+    }
+    function onScroll() {
+      // Ignore automatic scroll adjustments during reflow. Track the reader's
+      // progress within the dispatch until they scroll into another entry.
+      if (
+        !viewport ||
+        !opening ||
+        viewport.clientWidth !== width ||
+        viewport.clientHeight !== height ||
+        viewport.scrollTop === alignedTop
+      )
+        return;
+      const box = opening.getBoundingClientRect();
+      const offset = viewport.getBoundingClientRect().top + 12 - box.top;
+      if (offset < 0 || offset >= box.height) return stop();
+      readFraction = offset / box.height;
+      alignedTop = viewport.scrollTop;
+    }
+    function updatePosition() {
+      if (!viewport?.clientHeight) return;
+      if (opening) alignOpening(opening);
+      else opening = positionLog();
+      if (!opening) return stop();
+      width = viewport.clientWidth;
+      height = viewport.clientHeight;
+      alignedTop = viewport.scrollTop;
+    }
+    viewport.addEventListener('scroll', onScroll);
     observer.observe(viewport);
-    return () => observer.disconnect();
+    updatePosition();
+    return stop;
   }, [logs]);
 
   // Derived state for suggestions
