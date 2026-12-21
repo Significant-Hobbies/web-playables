@@ -974,6 +974,7 @@ test('Orders suggestions clear the sticky heading after scrolling to the footer'
 
 test('failed turn retains orders and year; retry commits once and save reloads', async ({
   page,
+  browserName,
 }) => {
   let requests = 0;
   await page.route('**/api/turn', async (route) => {
@@ -1010,17 +1011,17 @@ test('failed turn retains orders and year; retry commits once and save reloads',
   await input.fill('Negotiate humanitarian shipping access.');
   await input.press('Enter');
   await selectTimeStep(page);
-  await page
-    .getByRole('button', { name: /^advance$/i })
-    .first()
-    .click();
+  const advance = page.getByRole('button', { name: /^advance$/i }).first();
+  await advance.press('Enter');
   await expect(page.getByText('Synthetic provider unavailable')).toBeVisible();
   await expect(page.getByText('No orders queued')).toHaveCount(0);
   await expect(page.getByText('1940', { exact: true })).toHaveCount(0);
-  await page
-    .getByRole('button', { name: /^advance$/i })
-    .first()
-    .click();
+  await expect(input).toBeFocused();
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await page.keyboard.press(tab);
+  await expect(advance).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(
     page
       .getByRole('dialog', { name: 'Orders', exact: true })

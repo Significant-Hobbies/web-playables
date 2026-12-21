@@ -636,7 +636,13 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
             <div className="flex-1" />
             <button
               type="button"
-              onClick={advance}
+              onClick={(event) => {
+                // Disabling a focused Advance can strand keyboard users outside the dialog.
+                if (event.detail === 0 && !orderInput.current?.value.trim()) {
+                  orderInput.current?.focus({ preventScroll: true });
+                }
+                advance();
+              }}
               disabled={turn.processingTurn}
               className={`bg-amber-700 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold px-4 py-1 rounded transition-colors uppercase ${turn.processingTurn ? 'animate-pulse-glow' : ''}`}
             >
