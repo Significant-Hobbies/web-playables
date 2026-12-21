@@ -344,7 +344,7 @@ describe('guest turn checkpoints', () => {
     client.autoSave(stale, config, [], [], 2000, 'campaign');
     const write = vi.spyOn(localStorage, 'setItem');
     const next = { ...state(), pendingOrders: ['next order'] };
-    client.autoSave(next, config, [], [], 2000, 'campaign', 'after', ['step'], 'turn');
+    client.autoSave(next, config, [], [], 2000, 'campaign', 'after', ['step'], 'checkpoint');
     expect(client.localLoadGame('campaign')).toMatchObject({
       gameState: { pendingOrders: ['next order'] },
       storySoFar: 'after',
@@ -364,7 +364,7 @@ describe('guest turn checkpoints', () => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     expect(() =>
-      client.autoSave(state(3), config, [], [], 2000, 'keep', 'new', [], 'turn')
+      client.autoSave(state(3), config, [], [], 2000, 'keep', 'new', [], 'checkpoint')
     ).toThrow(/quota/i);
     await vi.runAllTimersAsync();
     expect(localStorage.getItem('open_historia_saves')).toBe(before);
@@ -380,7 +380,7 @@ describe('guest turn checkpoints', () => {
     client.setAuthenticated(true, 'alice');
     const key = 'open_historia_saves:account:alice';
     localStorage.setItem(key, accountCopy);
-    client.autoSave(state(), config, [], [], 2000, 'same', 'guest', [], 'turn');
+    client.autoSave(state(), config, [], [], 2000, 'same', 'guest', [], 'checkpoint');
     expect(client.localLoadGame('same')?.storySoFar).toBe('guest');
     await vi.runAllTimersAsync();
     expect(localStorage.getItem(key)).toBe(accountCopy);
@@ -406,7 +406,7 @@ describe('guest turn checkpoints', () => {
     const [existing] = JSON.parse(localStorage.getItem(key) || '[]');
     const base = { ...existing, cloudRevision: 7, cloudChecksum: 'b'.repeat(64) };
     localStorage.setItem(key, JSON.stringify([base]));
-    client.autoSave(state(2), config, [], [], 2000, 'same', 'alice', [], 'turn');
+    client.autoSave(state(2), config, [], [], 2000, 'same', 'alice', [], 'checkpoint');
     await vi.advanceTimersByTimeAsync(1999);
     expect(fetch).not.toHaveBeenCalled();
     expect(client.localLoadGame('same')?.gameState.turn).toBe(1);
@@ -414,11 +414,11 @@ describe('guest turn checkpoints', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ expectedRevision: 7, expectedChecksum: base.cloudChecksum });
     expect(client.getCampaignCloudStatus().phase).toBe('conflict');
-    client.autoSave(state(3), config, [], [], 2000, 'same', 'next', [], 'turn');
+    client.autoSave(state(3), config, [], [], 2000, 'same', 'next', [], 'checkpoint');
     await vi.advanceTimersByTimeAsync(2000);
     expect(posts).toHaveLength(1);
     expect(client.getCampaignCloudStatus().phase).toBe('conflict');
-    client.autoSave(state(4), config, [], [], 2000, 'same', 'stale', [], 'turn');
+    client.autoSave(state(4), config, [], [], 2000, 'same', 'stale', [], 'checkpoint');
     client.setAuthenticated(true, 'bob');
     client.startAccountCampaign();
     await vi.runAllTimersAsync();
@@ -455,7 +455,10 @@ describe('guest writes from an older tab', () => {
     }
   });
 
-  it.each(['turn', 'debounced'] as const)('moves a stale %s checkpoint to a copy', async (kind) => {
+  it.each([
+    'checkpoint',
+    'debounced',
+  ] as const)('moves a stale %s checkpoint to a copy', async (kind) => {
     vi.useFakeTimers();
     try {
       const { second } = await tabs();

@@ -977,14 +977,14 @@ export function autoSave(
   saveName: string = 'autosave',
   storySoFar?: string,
   completedStepIds?: string[],
-  trigger: 'turn' | 'debounced' = 'debounced',
+  trigger: 'checkpoint' | 'debounced' = 'debounced',
   onCopy?: (id: string) => void
 ): void {
   if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
   autoSaveTimer = null;
   // A sign-in alone does not transfer ownership of a guest campaign.
   const owner = _playingOwner;
-  if (trigger === 'turn' && owner === null) {
+  if (trigger === 'checkpoint' && owner === null) {
     const id = localSaveGame(
       gameState,
       gameConfig,

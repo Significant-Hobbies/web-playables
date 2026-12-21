@@ -639,6 +639,41 @@ test('Advance requires an explicit queue in Orders and Menu without discarding d
   expect(commands[1]).toMatch(/^No new orders\./);
 });
 
+test('Clear survives immediate guest reload without sending the canceled order', async ({
+  page,
+}) => {
+  const requests: { command: string; history: { text: string }[] }[] = [];
+  await page.route('**/api/turn', async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { message: 'Harbor report.', updates: [] } });
+  });
+  await startCampaign(page);
+  const panel = page.getByRole('dialog', { name: 'Orders', exact: true });
+  const advance = panel.getByRole('button', { name: /^advance$/i });
+  await advance.click();
+  await expect(panel.getByText('Harbor report.')).toBeVisible();
+  const input = panel.getByRole('textbox', { name: 'Enter orders' });
+  await input.fill('Cancel the patrol');
+  await input.press('Enter');
+  const pending = () =>
+    page.evaluate(() => {
+      const saves = JSON.parse(localStorage.getItem('open_historia_saves') || '[]');
+      return saves[0]?.gameState.pendingOrders;
+    });
+  await expect.poll(pending).toEqual(['Cancel the patrol']);
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(panel.getByText('No orders queued')).toBeVisible();
+  expect(await pending()).toEqual([]);
+  await page.reload();
+  await showPanel(page, 'Orders');
+  await expect(panel.getByText('No orders queued')).toBeVisible();
+  await advance.click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1].command).not.toContain('Cancel the patrol');
+  expect(requests[1].history.map((row) => row.text)).not.toContain('Cancel the patrol');
+  expect(requests[1].history.map((row) => row.text)).toContain('Harbor report.');
+});
+
 test('Clear removes canceled orders from the next turn history but keeps completed orders', async ({
   page,
 }) => {
@@ -1505,7 +1540,7 @@ test('guest turn with full storage warns once and remains playable', async ({ pa
     .click();
   const orders = page.getByRole('dialog', { name: 'Orders', exact: true });
   await expect(orders.getByText('Report ready.', { exact: true })).toBeVisible();
-  await expect(orders.getByText(/Could not save this turn/)).toBeVisible();
+  await expect(orders.getByText(/Could not save your changes/)).toBeVisible();
   await expect(orders.getByRole('textbox', { name: /Enter orders/ })).toBeEnabled();
 });
 

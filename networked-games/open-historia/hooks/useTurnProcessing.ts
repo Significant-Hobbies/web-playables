@@ -60,7 +60,7 @@ export function useTurnProcessing(deps: {
   const [processingTurn, setProcessingTurn] = useState(false);
   const turnInFlight = useRef(false);
   // A text-only turn may change neither the year nor the timeline.
-  const [committedTurns, setCommittedTurns] = useState(0);
+  const [checkpointVersion, setCheckpointVersion] = useState(0);
   const [pendingOrders, setPendingOrders] = useState<string[]>([]);
   const [timeStep, setTimeStep] = useState('1m');
   const [customTime, setCustomTime] = useState('');
@@ -95,6 +95,7 @@ export function useTurnProcessing(deps: {
     });
     setLogs((prev) => clear(prev).slice(-MAX_LOGS));
     setPendingOrders([]);
+    setCheckpointVersion((previous) => previous + 1);
   }, [logs, pendingOrders]);
 
   const processCommand = useCallback(
@@ -348,7 +349,7 @@ export function useTurnProcessing(deps: {
             return next.length > 50 ? next.slice(-50) : next;
           });
         }
-        setCommittedTurns((previous) => previous + 1);
+        setCheckpointVersion((previous) => previous + 1);
       } catch (err) {
         console.error(err);
         addLog('Communication with HQ lost (Network Error).', 'error');
@@ -397,7 +398,7 @@ export function useTurnProcessing(deps: {
   }, [gameState, gameConfig, processingTurn, timeStep, customTime, pendingOrders, processCommand]);
 
   return {
-    committedTurns,
+    checkpointVersion,
     processingTurn,
     pendingOrders,
     setPendingOrders,

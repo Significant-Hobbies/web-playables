@@ -13,7 +13,7 @@ function uid(): string {
 }
 
 export function useSaveLoad(deps: {
-  committedTurns: number;
+  checkpointVersion: number;
   gameState: GameState | null;
   gameConfig: GameConfig | null;
   logs: LogEntry[];
@@ -25,7 +25,7 @@ export function useSaveLoad(deps: {
   initialGameIdLoaded: string | null;
 }) {
   const {
-    committedTurns,
+    checkpointVersion,
     gameState,
     gameConfig,
     logs,
@@ -125,12 +125,12 @@ export function useSaveLoad(deps: {
     setShowSavesPanel(false);
   }, []);
 
-  // Checkpoint the assembled state before painting the new dispatch. Restoring
-  // a save, rewinding and ordinary UI updates do not commit a new turn.
-  const savedTurn = useRef(committedTurns);
+  // Persist completed turns and explicit cancellations before paint. Restoring
+  // a save, rewinding and ordinary UI updates stay debounced.
+  const savedVersion = useRef(checkpointVersion);
   useLayoutEffect(() => {
-    const committed = savedTurn.current !== committedTurns;
-    savedTurn.current = committedTurns;
+    const committed = savedVersion.current !== checkpointVersion;
+    savedVersion.current = checkpointVersion;
     if (!gameState || !gameConfig) return;
     try {
       autoSave(
@@ -142,13 +142,13 @@ export function useSaveLoad(deps: {
         currentGameId || 'autosave',
         storySoFar,
         completedStepIds,
-        committed && currentGameId ? 'turn' : 'debounced',
+        committed && currentGameId ? 'checkpoint' : 'debounced',
         continueCopy
       );
     } catch {
       // Recording this once also schedules a normal retry with the latest state.
       addLog(
-        'Could not save this turn on this device. Keep this tab open and retry Save from Menu.',
+        'Could not save your changes on this device. Keep this tab open and retry Save from Menu.',
         'error'
       );
     }
@@ -161,7 +161,7 @@ export function useSaveLoad(deps: {
     continueCopy,
     storySoFar,
     completedStepIds,
-    committedTurns,
+    checkpointVersion,
     addLog,
   ]);
 

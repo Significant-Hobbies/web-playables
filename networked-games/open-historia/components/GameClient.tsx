@@ -169,7 +169,7 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
 
   // ── Save/Load ──
   const save = useSaveLoad({
-    committedTurns: turn.committedTurns,
+    checkpointVersion: turn.checkpointVersion,
     gameState: game.gameState
       ? {
           ...game.gameState,
