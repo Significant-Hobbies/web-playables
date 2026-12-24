@@ -363,6 +363,29 @@ describe('guest turn checkpoints', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it.each([
+    '{',
+    '{}',
+    '[null]',
+    '[{"id":"campaign"}]',
+    '[{"id":"campaign","gameConfig":{},"gameState":{"turn":8}}]',
+  ])('exports the complete cloud campaign without rewriting a damaged cache: %s', async (raw) => {
+    const client = await import('../../game-storage');
+    client.localSaveGame(state(1), config, [], 'campaign');
+    const guest = client.localLoadGame('campaign');
+    const cloud = { ...guest, gameState: { ...guest?.gameState, turn: 3 } };
+    client.setAuthenticated(true, 'alice');
+    localStorage.setItem('open_historia_saves:account:alice', raw);
+    const write = vi.spyOn(localStorage, 'setItem');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ save: cloud }))
+    );
+    expect(await client.loadGame('campaign', 'export')).toEqual(cloud);
+    expect(client.localLoadGame('campaign')).toEqual(guest);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('exports newer unacknowledged account progress without switching stores or writing', async () => {
     const client = await import('../../game-storage');
     client.localSaveGame(state(3), config, [], 'guest');

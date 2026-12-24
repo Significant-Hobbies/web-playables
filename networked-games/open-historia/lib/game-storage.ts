@@ -559,6 +559,20 @@ function campaignPayload(save: SavedGame) {
   const { cloudRevision: _r, cloudChecksum: _c, ...payload } = save;
   return normalizePayload('open-historia', JSON.stringify(payload));
 }
+// A listing stub or damaged cache is never a backup of the full campaign.
+function hasExportState({ gameConfig, gameState }: SavedGame): boolean {
+  return Boolean(
+    gameConfig &&
+      typeof gameConfig === 'object' &&
+      !Array.isArray(gameConfig) &&
+      gameState &&
+      Number.isFinite(gameState.turn) &&
+      Array.isArray(gameState.players) &&
+      (('provinceOwners' in gameState && Array.isArray(gameState.provinceOwners)) ||
+        ('provinces' in gameState && Array.isArray(gameState.provinces)))
+  );
+}
+
 async function cloudLoadGame(
   id: string,
   purpose: 'play' | 'export' | 'replace' = 'play'
@@ -574,11 +588,20 @@ async function cloudLoadGame(
   if (!save || !account) return null;
   if (save.version && save.version.localeCompare(VERSION, undefined, { numeric: true }) > 0)
     throw new Error('Update the game to use this newer campaign');
-  const cachedRaw = localStorage.getItem(storageKey(account));
   let cached: SavedGame | undefined;
-  if (cachedRaw) {
-    const collection = JSON.parse(cachedRaw) as SavedGame[];
-    cached = collection.find((item) => item.id === id);
+  try {
+    const cachedRaw = localStorage.getItem(storageKey(account));
+    if (cachedRaw) {
+      const collection = JSON.parse(cachedRaw) as SavedGame[];
+      if (!Array.isArray(collection)) throw new Error('Saved games are unreadable');
+      cached =
+        purpose === 'export'
+          ? collection.find((item) => item?.id === id && hasExportState(item))
+          : collection.find((item) => item.id === id);
+    }
+  } catch (error) {
+    // Only a read-only export can ignore a damaged cache. Never overwrite it.
+    if (purpose !== 'export') throw error;
   }
   if (cached && purpose !== 'replace' && campaignPayload(cached) !== campaignPayload(save)) {
     const { cloudRevision: _revision, cloudChecksum: _checksum, ...cachedPayload } = cached;
