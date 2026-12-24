@@ -93,7 +93,10 @@ export function useGameState(initialGameId?: string) {
         worldLoadRequest,
         trackedInitialRestoreRef.current
       );
-      if (initialGameId && shouldTrackInitialRestore) {
+      // Guest auth refreshes on refocus. Do not re-adopt another tab's
+      // revision without replacing the entire running campaign.
+      if (initialGameId && !shouldTrackInitialRestore) return;
+      if (initialGameId) {
         trackedInitialRestoreRef.current = { gameId: initialGameId, request: worldLoadRequest };
       }
 

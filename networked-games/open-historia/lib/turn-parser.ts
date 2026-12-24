@@ -234,26 +234,26 @@ export function readTurnDispatch(payload: unknown, fallbackYear: number): Saniti
 export function parseAiTurnResponse(responseText: unknown, fallbackYear: number): ParsedTurnResult {
   const candidate = extractJsonCandidate(responseText);
 
-  if (candidate === null) {
-    return {
-      message:
-        'The Game Master returned an unreadable response. No changes were applied — try your command again.',
-      updates: [],
-      parseError: true,
-    };
-  }
-
-  let parsed: unknown;
+  const invalid: ParsedTurnResult = {
+    message:
+      'The Game Master returned an unreadable response. No changes were applied — try your command again.',
+    updates: [],
+    parseError: true,
+  };
+  if (candidate === null) return invalid;
   try {
-    parsed = JSON.parse(candidate);
+    const raw = JSON.parse(candidate);
+    if (
+      raw?.error ||
+      typeof raw?.message !== 'string' ||
+      !raw.message.trim() ||
+      !Array.isArray(raw.updates)
+    )
+      return invalid;
+    const turn = sanitizeAiPayload(raw, fallbackYear);
+    if (turn.updates.length !== raw.updates.length) return invalid;
+    return { ...turn, parseError: false };
   } catch {
-    return {
-      message:
-        'The Game Master returned an unreadable response. No changes were applied — try your command again.',
-      updates: [],
-      parseError: true,
-    };
+    return invalid;
   }
-
-  return { ...sanitizeAiPayload(parsed, fallbackYear), parseError: false };
 }

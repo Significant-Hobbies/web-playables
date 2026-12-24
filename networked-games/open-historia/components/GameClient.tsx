@@ -609,7 +609,7 @@ function GameClientInner({ initialGameId }: { initialGameId?: string } = {}) {
       <CampaignPanel name="Orders" open={panel === 'Orders'} onClose={closePanel}>
         <div className="campaign-commands absolute bottom-[140px] left-4 z-20">
           <CommandTerminal
-            key={save.currentGameId}
+            key={save.terminalSession}
             inputRef={orderInput}
             logs={turn.logs}
             onCommand={turn.queueOrder}

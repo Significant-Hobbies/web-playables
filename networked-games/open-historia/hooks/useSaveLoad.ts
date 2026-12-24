@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { trackCoreAction } from '@/lib/analytics';
 import type { LogEntry } from '@/lib/game-storage';
-import { autoSave, saveGame } from '@/lib/game-storage';
+import { autoSave, cancelAutoSave, saveGame } from '@/lib/game-storage';
 import type { GameConfig, GameEvent, GameState } from '@/lib/types';
 
 function uid(): string {
@@ -38,6 +38,7 @@ export function useSaveLoad(deps: {
   } = deps;
 
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
+  const [terminalSession, setTerminalSession] = useState(0);
   const [lastSaveTime, setLastSaveTime] = useState<number | null>(null);
   const [showSaveNotif, setShowSaveNotif] = useState(false);
   const [showSavesPanel, setShowSavesPanel] = useState(false);
@@ -121,6 +122,7 @@ export function useSaveLoad(deps: {
 
   // Load a save and set the current game ID
   const onLoadComplete = useCallback((saveId: string) => {
+    setTerminalSession((session) => session + 1);
     setCurrentGameId(saveId);
     setShowSavesPanel(false);
   }, []);
@@ -131,7 +133,10 @@ export function useSaveLoad(deps: {
   useLayoutEffect(() => {
     const committed = savedVersion.current !== checkpointVersion;
     savedVersion.current = checkpointVersion;
-    if (!gameState || !gameConfig) return;
+    if (!gameState || !gameConfig || !currentGameId) {
+      cancelAutoSave();
+      return;
+    }
     try {
       autoSave(
         gameState,
@@ -139,10 +144,10 @@ export function useSaveLoad(deps: {
         logs,
         events,
         2000,
-        currentGameId || 'autosave',
+        currentGameId,
         storySoFar,
         completedStepIds,
-        committed && currentGameId ? 'checkpoint' : 'debounced',
+        committed ? 'checkpoint' : 'debounced',
         continueCopy
       );
     } catch {
@@ -167,6 +172,7 @@ export function useSaveLoad(deps: {
 
   return {
     currentGameId,
+    terminalSession,
     setGameId,
     lastSaveTime,
     showSaveNotif,

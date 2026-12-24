@@ -1737,7 +1737,15 @@ test('a stale guest tab keeps the newer dispatch and continues from a separate U
   await startCampaign(page);
   await saveCampaign(page);
   const original = page.url();
-  await page.evaluate(() => {
+  // Load through the URL so refocusing the stale tab exercises the auth refresh.
+  await page.reload();
+  await showPanel(page, 'Orders');
+  const other = await page.context().newPage();
+  await other.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+  );
+  await other.goto(original);
+  await other.evaluate(() => {
     const key = 'open_historia_saves';
     const saves = JSON.parse(localStorage.getItem(key) || '[]');
     const current = saves.find(
@@ -1747,10 +1755,18 @@ test('a stale guest tab keeps the newer dispatch and continues from a separate U
     current.guestRevision = 'other-tab';
     localStorage.setItem(key, JSON.stringify(saves));
   });
+  // Better Auth throttles focus refetches for five seconds.
+  await page.waitForTimeout(5200);
+  await page.bringToFront();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await other.close();
+  await page.waitForTimeout(2400);
   const input = page.getByRole('textbox', { name: /Enter orders/ });
   await input.fill('Survey the old port');
   await input.press('Enter');
+  await input.fill('An unfinished second order');
   await expect(page.getByText(/saved in a separate copy/)).toBeVisible({ timeout: 10000 });
+  await expect(input).toHaveValue('An unfinished second order');
   expect(page.url()).not.toBe(original);
   await page.reload();
   await showPanel(page, 'Orders');

@@ -559,7 +559,10 @@ function campaignPayload(save: SavedGame) {
   const { cloudRevision: _r, cloudChecksum: _c, ...payload } = save;
   return normalizePayload('open-historia', JSON.stringify(payload));
 }
-async function cloudLoadGame(id: string, replaceLocal = false): Promise<SavedGame | null> {
+async function cloudLoadGame(
+  id: string,
+  purpose: 'play' | 'export' | 'replace' = 'play'
+): Promise<SavedGame | null> {
   const generation = _generation;
   const account = _accountId;
   const res = await cloudRequest(`/api/saves/${encodeURIComponent(id)}`);
@@ -571,13 +574,20 @@ async function cloudLoadGame(id: string, replaceLocal = false): Promise<SavedGam
   if (!save || !account) return null;
   if (save.version && save.version.localeCompare(VERSION, undefined, { numeric: true }) > 0)
     throw new Error('Update the game to use this newer campaign');
+  if (purpose === 'export')
+    return migrateSave({
+      ...save,
+      logs: save.logs ?? [],
+      events: save.events ?? [],
+      version: save.version || '2.0.0',
+    });
   const cachedRaw = localStorage.getItem(storageKey(account));
   let cached: SavedGame | undefined;
   if (cachedRaw) {
     const collection = JSON.parse(cachedRaw) as SavedGame[];
     cached = collection.find((item) => item.id === id);
   }
-  if (cached && !replaceLocal && campaignPayload(cached) !== campaignPayload(save)) {
+  if (cached && purpose !== 'replace' && campaignPayload(cached) !== campaignPayload(save)) {
     const { cloudRevision: _revision, cloudChecksum: _checksum, ...cachedPayload } = cached;
     const normalized = normalizePayload('open-historia', JSON.stringify(cachedPayload));
     const acknowledged =
@@ -759,7 +769,7 @@ export async function loadGame(
   const generation = _generation;
   if (_authenticated) {
     try {
-      const cloudSave = await cloudLoadGame(id);
+      const cloudSave = await cloudLoadGame(id, purpose);
       if (generation !== _generation) return null;
       if (cloudSave) return cloudSave;
     } catch (err) {
@@ -922,7 +932,7 @@ export async function resolveCampaignConflict(
   id: string,
   choice: 'local' | 'keep-both' | 'cloud'
 ): Promise<SavedGame | null> {
-  if (choice === 'cloud') return cloudLoadGame(id, true);
+  if (choice === 'cloud') return cloudLoadGame(id, 'replace');
   const save = localLoadGame(id);
   if (!save) throw new Error('Local campaign is missing');
   backupLocal();
@@ -968,6 +978,11 @@ export async function resolveCampaignConflict(
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
+export function cancelAutoSave(): void {
+  if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+}
+
 export function autoSave(
   gameState: GameState,
   gameConfig: GameConfig,
@@ -980,8 +995,7 @@ export function autoSave(
   trigger: 'checkpoint' | 'debounced' = 'debounced',
   onCopy?: (id: string) => void
 ): void {
-  if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
-  autoSaveTimer = null;
+  cancelAutoSave();
   // A sign-in alone does not transfer ownership of a guest campaign.
   const owner = _playingOwner;
   if (trigger === 'checkpoint' && owner === null) {

@@ -346,24 +346,13 @@ describe('parseAiTurnResponse — malformed AI output is a safe no-op', () => {
     expect(result.updates).toEqual([]);
   });
 
-  it('does NOT flag valid JSON of the wrong shape, but drops bad updates', () => {
-    // Valid JSON, structurally wrong — parseError is false (it parsed) but the
-    // garbage updates are all dropped, so game state stays intact.
-    const result = parseAiTurnResponse(
-      '{"message":42,"updates":[{"type":"owner","provinceName":null}]}',
-      FALLBACK_YEAR
-    );
-    expect(result.parseError).toBe(false);
-    expect(result.updates).toEqual([]);
-    expect(result.message.length).toBeGreaterThan(0); // safe default
-  });
-
-  it('treats a JSON array response as having no updates', () => {
-    // `[1,2,3]` is valid JSON but the wrong shape — it parses cleanly, so
-    // `parseError` is false, yet the array is coerced to an empty payload so
-    // no updates ever reach game state.
-    const result = parseAiTurnResponse('[1,2,3]', FALLBACK_YEAR);
-    expect(result.parseError).toBe(false);
+  it.each([
+    '[1,2,3]',
+    '{"message":42,"updates":[]}',
+    '{"message":"partial","updates":[{"type":"time","amount":1},null]}',
+  ])('rejects a malformed turn without any updates: %s', (payload) => {
+    const result = parseAiTurnResponse(payload, FALLBACK_YEAR);
+    expect(result.parseError).toBe(true);
     expect(result.updates).toEqual([]);
   });
 
@@ -436,7 +425,7 @@ describe('parseAiTurnResponse — additional malformed-JSON shapes', () => {
   it('ignores a __proto__ key in an update without polluting Object.prototype', () => {
     const before = (Object.prototype as Record<string, unknown>).polluted;
     const result = parseAiTurnResponse(
-      '{"updates":[{"type":"owner","provinceName":"Gaul","newOwnerId":"player","__proto__":{"polluted":true}}]}',
+      '{"message":"Owner","updates":[{"type":"owner","provinceName":"Gaul","newOwnerId":"player","__proto__":{"polluted":true}}]}',
       FALLBACK_YEAR
     );
     expect(result.parseError).toBe(false);
@@ -680,13 +669,13 @@ describe('game-state invariant — parse failures must NOT mutate prior state', 
     expect(before.provinces[0].ownerId).toBeNull();
   });
 
-  it('schema-valid JSON with garbage update payloads is also a no-op on game state', () => {
+  it('valid JSON with malformed updates is also a no-op on game state', () => {
     // The classic "AI returned the right shape but every field is wrong" case.
     const before = makeBaseState();
     const snapshot = JSON.parse(JSON.stringify(before)) as TestGameState;
     const parsed = parseAiTurnResponse(
       JSON.stringify({
-        message: 42, // wrong type — dropped, default substituted
+        message: 42, // wrong type — reject the turn
         updates: [
           { type: 'owner', provinceName: null, newOwnerId: 5 },
           { type: 'time', amount: 'not a number' },
@@ -701,7 +690,7 @@ describe('game-state invariant — parse failures must NOT mutate prior state', 
       before.turn
     );
 
-    expect(parsed.parseError).toBe(false);
+    expect(parsed.parseError).toBe(true);
     expect(parsed.updates).toEqual([]);
     const after = applyParsedUpdatesToState(before, parsed.updates);
     expect(after).toEqual(snapshot);

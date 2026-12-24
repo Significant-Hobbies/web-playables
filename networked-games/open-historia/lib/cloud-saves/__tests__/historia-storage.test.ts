@@ -338,6 +338,31 @@ describe('guest turn checkpoints', () => {
     vi.useRealTimers();
   });
 
+  it('cancels pending work on exit without forking or writing a new slot', async () => {
+    const client = await import('../../game-storage');
+    const fork = vi.fn();
+    client.autoSave(state(), config, [], [], 2000, 'campaign', '', [], 'debounced', fork);
+    client.cancelAutoSave();
+    await vi.runAllTimersAsync();
+    expect(client.localLoadGame('campaign')).toBeNull();
+    expect(fork).not.toHaveBeenCalled();
+  });
+
+  it('exports a cloud save without changing the active guest store', async () => {
+    const client = await import('../../game-storage');
+    client.localSaveGame(state(3), config, [], 'guest');
+    const guest = client.localLoadGame('guest');
+    client.setAuthenticated(true, 'alice');
+    const write = vi.spyOn(localStorage, 'setItem');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ save: { ...guest, id: 'cloud' } }))
+    );
+    expect(await client.loadGame('cloud', 'export')).toMatchObject({ id: 'cloud' });
+    expect(client.localLoadGame('guest')).toEqual(guest);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('replaces a queued guest save immediately and never replays its timer', async () => {
     const client = await import('../../game-storage');
     const stale = { ...state(), pendingOrders: ['already submitted'] };
