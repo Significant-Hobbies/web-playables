@@ -363,6 +363,24 @@ describe('guest turn checkpoints', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('exports newer unacknowledged account progress without switching stores or writing', async () => {
+    const client = await import('../../game-storage');
+    client.localSaveGame(state(3), config, [], 'guest');
+    const guest = client.localLoadGame('guest');
+    client.setAuthenticated(true, 'alice');
+    const cloud = { ...guest, id: 'campaign', cloudRevision: 1, cloudChecksum: 'a'.repeat(64) };
+    const local = { ...cloud, gameState: { ...cloud.gameState, turn: 7 } };
+    localStorage.setItem('open_historia_saves:account:alice', JSON.stringify([local]));
+    const write = vi.spyOn(localStorage, 'setItem');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ save: cloud }))
+    );
+    expect(await client.loadGame('campaign', 'export')).toMatchObject({ gameState: { turn: 7 } });
+    expect(client.localLoadGame('guest')).toEqual(guest);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('replaces a queued guest save immediately and never replays its timer', async () => {
     const client = await import('../../game-storage');
     const stale = { ...state(), pendingOrders: ['already submitted'] };

@@ -41,7 +41,7 @@ export interface SanitizedTurn {
 }
 
 export interface ParsedTurnResult extends SanitizedTurn {
-  /** True when the raw text could not be parsed as JSON at all. */
+  /** True for unreadable or structurally invalid turns, including a single rejected update. */
   parseError: boolean;
 }
 
@@ -227,7 +227,7 @@ export function readTurnDispatch(payload: unknown, fallbackYear: number): Saniti
 /**
  * Full pipeline: raw LLM text -> safe, typed turn payload. Never throws.
  *
- * On a JSON parse failure it returns a safe payload with `updates: []` and
+ * Invalid JSON, malformed turns and any dropped update yield `updates: []` and
  * `parseError: true` so the route can surface a friendly message while
  * guaranteeing the game state receives zero mutations from corrupt output.
  */

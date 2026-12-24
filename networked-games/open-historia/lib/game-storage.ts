@@ -574,13 +574,6 @@ async function cloudLoadGame(
   if (!save || !account) return null;
   if (save.version && save.version.localeCompare(VERSION, undefined, { numeric: true }) > 0)
     throw new Error('Update the game to use this newer campaign');
-  if (purpose === 'export')
-    return migrateSave({
-      ...save,
-      logs: save.logs ?? [],
-      events: save.events ?? [],
-      version: save.version || '2.0.0',
-    });
   const cachedRaw = localStorage.getItem(storageKey(account));
   let cached: SavedGame | undefined;
   if (cachedRaw) {
@@ -594,6 +587,8 @@ async function cloudLoadGame(
       normalized && cached.cloudChecksum && (await checksum(normalized)) === cached.cloudChecksum;
     if (generation !== _generation) return null;
     if (!acknowledged) {
+      // Export the same progress as Resume without entering conflict mode.
+      if (purpose === 'export') return cached;
       _playingOwner = account;
       status({
         phase: 'conflict',
@@ -605,6 +600,14 @@ async function cloudLoadGame(
     }
   }
   if (generation !== _generation) return null;
+
+  if (purpose === 'export')
+    return migrateSave({
+      ...save,
+      logs: save.logs ?? [],
+      events: save.events ?? [],
+      version: save.version || '2.0.0',
+    });
 
   const changed = !cached || campaignPayload(cached) !== campaignPayload(save);
   if (_playingOwner !== account) backupLocal();
