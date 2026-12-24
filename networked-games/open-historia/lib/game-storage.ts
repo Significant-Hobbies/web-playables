@@ -54,6 +54,7 @@ export interface SavedGame {
   version: string;
   cloudRevision?: number;
   cloudChecksum?: string;
+  guestRevision?: string;
 }
 
 const STORAGE_KEY = 'open_historia_saves';
@@ -244,6 +245,31 @@ export function getStorageUsage(): {
 // localStorage backend (renamed from original)
 // ---------------------------------------------------------------------------
 
+// Only playing a campaign advances this tab's base. Listing and exporting
+// other saves must not bless their newer contents as our own.
+const guestHeads = new Map<string, string>();
+// Resuming adds a status line even before the player interacts. That alone
+// must not advance the revision or displace another tab's active campaign.
+let resumed: SavedGame | undefined;
+function unchangedResume(base: SavedGame, save: SavedGame, logs: LogEntry[]) {
+  const last = logs.at(-1);
+  const prior = last?.type === 'success' && !last.narrative ? logs.slice(0, -1) : logs;
+  const content = (s: SavedGame, entries: LogEntry[]) =>
+    JSON.stringify([
+      s.gameState,
+      s.gameConfig,
+      s.events,
+      s.storySoFar,
+      s.completedStepIds ?? [],
+      entries,
+    ]);
+  return content(base, base.logs) === content(save, prior);
+}
+
+function guestHead(save: SavedGame) {
+  return save.guestRevision ?? String(save.timestamp);
+}
+
 export function localSaveGame(
   gameState: GameState,
   gameConfig: GameConfig,
@@ -255,7 +281,11 @@ export function localSaveGame(
 ): string {
   try {
     const saves = localListSavedGames(true);
-    const id = saveName || createSaveId();
+    const requested = saveName || createSaveId();
+    const latest = saves.find((save) => save.id === requested);
+    const expected = _playingOwner === null ? guestHeads.get(requested) : undefined;
+    const stale = expected !== undefined && latest && guestHead(latest) !== expected;
+    const id = stale ? createSaveId() : requested;
     const filtered = saves.filter((save) => save.id !== id);
 
     const previous = saves.find((save) => save.id === id);
@@ -273,9 +303,16 @@ export function localSaveGame(
       version: VERSION,
     };
 
+    if (_playingOwner === null) {
+      newSave.guestRevision = createSaveId();
+    }
     filtered.push(newSave);
     localStorage.setItem(storageKey(), JSON.stringify(filtered));
 
+    if (newSave.guestRevision) {
+      guestHeads.set(id, newSave.guestRevision);
+      resumed = undefined;
+    }
     const usage = getStorageUsage();
     if (usage.percentUsed > 80) {
       console.warn(
@@ -522,7 +559,24 @@ function campaignPayload(save: SavedGame) {
   const { cloudRevision: _r, cloudChecksum: _c, ...payload } = save;
   return normalizePayload('open-historia', JSON.stringify(payload));
 }
-async function cloudLoadGame(id: string, replaceLocal = false): Promise<SavedGame | null> {
+// A listing stub or damaged cache is never a backup of the full campaign.
+function hasExportState({ gameConfig, gameState }: SavedGame): boolean {
+  return Boolean(
+    gameConfig &&
+      typeof gameConfig === 'object' &&
+      !Array.isArray(gameConfig) &&
+      gameState &&
+      Number.isFinite(gameState.turn) &&
+      Array.isArray(gameState.players) &&
+      (('provinceOwners' in gameState && Array.isArray(gameState.provinceOwners)) ||
+        ('provinces' in gameState && Array.isArray(gameState.provinces)))
+  );
+}
+
+async function cloudLoadGame(
+  id: string,
+  purpose: 'play' | 'export' | 'replace' = 'play'
+): Promise<SavedGame | null> {
   const generation = _generation;
   const account = _accountId;
   const res = await cloudRequest(`/api/saves/${encodeURIComponent(id)}`);
@@ -534,19 +588,30 @@ async function cloudLoadGame(id: string, replaceLocal = false): Promise<SavedGam
   if (!save || !account) return null;
   if (save.version && save.version.localeCompare(VERSION, undefined, { numeric: true }) > 0)
     throw new Error('Update the game to use this newer campaign');
-  const cachedRaw = localStorage.getItem(storageKey(account));
   let cached: SavedGame | undefined;
-  if (cachedRaw) {
-    const collection = JSON.parse(cachedRaw) as SavedGame[];
-    cached = collection.find((item) => item.id === id);
+  try {
+    const cachedRaw = localStorage.getItem(storageKey(account));
+    if (cachedRaw) {
+      const collection = JSON.parse(cachedRaw) as SavedGame[];
+      if (!Array.isArray(collection)) throw new Error('Saved games are unreadable');
+      cached =
+        purpose === 'export'
+          ? collection.find((item) => item?.id === id && hasExportState(item))
+          : collection.find((item) => item.id === id);
+    }
+  } catch (error) {
+    // Only a read-only export can ignore a damaged cache. Never overwrite it.
+    if (purpose !== 'export') throw error;
   }
-  if (cached && !replaceLocal && campaignPayload(cached) !== campaignPayload(save)) {
+  if (cached && purpose !== 'replace' && campaignPayload(cached) !== campaignPayload(save)) {
     const { cloudRevision: _revision, cloudChecksum: _checksum, ...cachedPayload } = cached;
     const normalized = normalizePayload('open-historia', JSON.stringify(cachedPayload));
     const acknowledged =
       normalized && cached.cloudChecksum && (await checksum(normalized)) === cached.cloudChecksum;
     if (generation !== _generation) return null;
     if (!acknowledged) {
+      // Export the same progress as Resume without entering conflict mode.
+      if (purpose === 'export') return cached;
       _playingOwner = account;
       status({
         phase: 'conflict',
@@ -558,6 +623,14 @@ async function cloudLoadGame(id: string, replaceLocal = false): Promise<SavedGam
     }
   }
   if (generation !== _generation) return null;
+
+  if (purpose === 'export')
+    return migrateSave({
+      ...save,
+      logs: save.logs ?? [],
+      events: save.events ?? [],
+      version: save.version || '2.0.0',
+    });
 
   const changed = !cached || campaignPayload(cached) !== campaignPayload(save);
   if (_playingOwner !== account) backupLocal();
@@ -715,11 +788,14 @@ export async function saveGame(
   return id;
 }
 
-export async function loadGame(id: string): Promise<SavedGame | null> {
+export async function loadGame(
+  id: string,
+  purpose: 'play' | 'export' = 'play'
+): Promise<SavedGame | null> {
   const generation = _generation;
   if (_authenticated) {
     try {
-      const cloudSave = await cloudLoadGame(id);
+      const cloudSave = await cloudLoadGame(id, purpose);
       if (generation !== _generation) return null;
       if (cloudSave) return cloudSave;
     } catch (err) {
@@ -727,7 +803,12 @@ export async function loadGame(id: string): Promise<SavedGame | null> {
     }
   }
   if (generation !== _generation) return null;
-  return localLoadGame(id);
+  const local = localLoadGame(id);
+  if (local && _playingOwner === null && purpose === 'play') {
+    guestHeads.set(id, guestHead(local));
+    resumed = local;
+  }
+  return local;
 }
 
 export async function listSavedGames(): Promise<SavedGame[]> {
@@ -877,7 +958,7 @@ export async function resolveCampaignConflict(
   id: string,
   choice: 'local' | 'keep-both' | 'cloud'
 ): Promise<SavedGame | null> {
-  if (choice === 'cloud') return cloudLoadGame(id, true);
+  if (choice === 'cloud') return cloudLoadGame(id, 'replace');
   const save = localLoadGame(id);
   if (!save) throw new Error('Local campaign is missing');
   backupLocal();
@@ -918,10 +999,15 @@ export async function resolveCampaignConflict(
 }
 
 // ---------------------------------------------------------------------------
-// Auto-save (debounced, async)
+// Auto-save (immediate guest turns, otherwise debounced)
 // ---------------------------------------------------------------------------
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function cancelAutoSave(): void {
+  if (autoSaveTimer !== null) clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+}
 
 export function autoSave(
   gameState: GameState,
@@ -931,17 +1017,53 @@ export function autoSave(
   delay: number = 2000,
   saveName: string = 'autosave',
   storySoFar?: string,
-  completedStepIds?: string[]
+  completedStepIds?: string[],
+  trigger: 'checkpoint' | 'debounced' = 'debounced',
+  onCopy?: (id: string) => void
 ): void {
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
+  cancelAutoSave();
+  // A sign-in alone does not transfer ownership of a guest campaign.
+  const owner = _playingOwner;
+  if (trigger === 'checkpoint' && owner === null) {
+    const id = localSaveGame(
+      gameState,
+      gameConfig,
+      logs,
+      saveName,
+      events,
+      storySoFar,
+      completedStepIds
+    );
+    if (id !== saveName) onCopy?.(id);
+    return;
   }
 
   autoSaveTimer = setTimeout(() => {
-    saveGame(gameState, gameConfig, logs, saveName, events, storySoFar, completedStepIds).catch(
-      (err) => {
+    autoSaveTimer = null;
+    if (owner !== _playingOwner) return;
+    if (
+      owner === null &&
+      resumed?.id === saveName &&
+      unchangedResume(
+        resumed,
+        {
+          ...resumed,
+          gameState: toSnapshot(gameState, completedStepIds),
+          gameConfig,
+          events: events.slice(-100),
+          storySoFar,
+          completedStepIds,
+        },
+        logs
+      )
+    )
+      return;
+    saveGame(gameState, gameConfig, logs, saveName, events, storySoFar, completedStepIds)
+      .then((id) => {
+        if (id !== saveName) onCopy?.(id);
+      })
+      .catch((err) => {
         console.error('Auto-save failed:', err);
-      }
-    );
+      });
   }, delay);
 }

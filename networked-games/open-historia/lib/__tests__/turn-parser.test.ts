@@ -4,6 +4,7 @@ import {
   extractJsonCandidate,
   normalizeEventType,
   parseAiTurnResponse,
+  readTurnDispatch,
   sanitizeAiPayload,
 } from '../turn-parser';
 
@@ -345,24 +346,13 @@ describe('parseAiTurnResponse — malformed AI output is a safe no-op', () => {
     expect(result.updates).toEqual([]);
   });
 
-  it('does NOT flag valid JSON of the wrong shape, but drops bad updates', () => {
-    // Valid JSON, structurally wrong — parseError is false (it parsed) but the
-    // garbage updates are all dropped, so game state stays intact.
-    const result = parseAiTurnResponse(
-      '{"message":42,"updates":[{"type":"owner","provinceName":null}]}',
-      FALLBACK_YEAR
-    );
-    expect(result.parseError).toBe(false);
-    expect(result.updates).toEqual([]);
-    expect(result.message.length).toBeGreaterThan(0); // safe default
-  });
-
-  it('treats a JSON array response as having no updates', () => {
-    // `[1,2,3]` is valid JSON but the wrong shape — it parses cleanly, so
-    // `parseError` is false, yet the array is coerced to an empty payload so
-    // no updates ever reach game state.
-    const result = parseAiTurnResponse('[1,2,3]', FALLBACK_YEAR);
-    expect(result.parseError).toBe(false);
+  it.each([
+    '[1,2,3]',
+    '{"message":42,"updates":[]}',
+    '{"message":"partial","updates":[{"type":"time","amount":1},null]}',
+  ])('rejects a malformed turn without any updates: %s', (payload) => {
+    const result = parseAiTurnResponse(payload, FALLBACK_YEAR);
+    expect(result.parseError).toBe(true);
     expect(result.updates).toEqual([]);
   });
 
@@ -435,7 +425,7 @@ describe('parseAiTurnResponse — additional malformed-JSON shapes', () => {
   it('ignores a __proto__ key in an update without polluting Object.prototype', () => {
     const before = (Object.prototype as Record<string, unknown>).polluted;
     const result = parseAiTurnResponse(
-      '{"updates":[{"type":"owner","provinceName":"Gaul","newOwnerId":"player","__proto__":{"polluted":true}}]}',
+      '{"message":"Owner","updates":[{"type":"owner","provinceName":"Gaul","newOwnerId":"player","__proto__":{"polluted":true}}]}',
       FALLBACK_YEAR
     );
     expect(result.parseError).toBe(false);
@@ -679,13 +669,13 @@ describe('game-state invariant — parse failures must NOT mutate prior state', 
     expect(before.provinces[0].ownerId).toBeNull();
   });
 
-  it('schema-valid JSON with garbage update payloads is also a no-op on game state', () => {
+  it('valid JSON with malformed updates is also a no-op on game state', () => {
     // The classic "AI returned the right shape but every field is wrong" case.
     const before = makeBaseState();
     const snapshot = JSON.parse(JSON.stringify(before)) as TestGameState;
     const parsed = parseAiTurnResponse(
       JSON.stringify({
-        message: 42, // wrong type — dropped, default substituted
+        message: 42, // wrong type — reject the turn
         updates: [
           { type: 'owner', provinceName: null, newOwnerId: 5 },
           { type: 'time', amount: 'not a number' },
@@ -700,9 +690,82 @@ describe('game-state invariant — parse failures must NOT mutate prior state', 
       before.turn
     );
 
-    expect(parsed.parseError).toBe(false);
+    expect(parsed.parseError).toBe(true);
     expect(parsed.updates).toEqual([]);
     const after = applyParsedUpdatesToState(before, parsed.updates);
     expect(after).toEqual(snapshot);
+  });
+});
+
+describe('readTurnDispatch', () => {
+  it('keeps narrative-only replies and all normalized update kinds', () => {
+    expect(readTurnDispatch({ message: 'Dispatch.' }, FALLBACK_YEAR)).toMatchObject({
+      message: 'Dispatch.',
+      updates: [],
+    });
+    const result = sanitizeAiPayload(
+      {
+        message: 'Approved.',
+        storySoFar: 'A port opened.',
+        storyDecision: { stepId: 'trade', achieved: true, evidence: 'Ships arrived.' },
+        updates: [
+          { type: 'owner', provinceName: 'Port', newOwnerId: 'player' },
+          { type: 'time', amount: 1 },
+          { type: 'event', description: 'Opened.', eventType: 'economy' },
+          { type: 'relation', nationA: 'A', nationB: 'B', relationType: 'friendly' },
+          { type: 'storyStep', stepId: 'trade', message: 'Delivered.' },
+        ],
+      },
+      FALLBACK_YEAR
+    );
+    expect(result.updates).toHaveLength(5);
+    expect(readTurnDispatch(result, FALLBACK_YEAR)).toEqual(result);
+  });
+
+  it('distinguishes clearing campaign memory from omitting a summary', () => {
+    const body = { message: '  Dispatch.  ', updates: [], storyDecision: null };
+    expect(readTurnDispatch(body, FALLBACK_YEAR)?.storySoFar).toBeUndefined();
+    for (const storySoFar of ['', '  ', '  A preserved summary.  ']) {
+      const reply = { ...body, storySoFar };
+      expect(readTurnDispatch(reply, FALLBACK_YEAR)).toStrictEqual(reply);
+    }
+  });
+
+  it('rejects missing dispatches and malformed containers without a fallback success', () => {
+    for (const body of [
+      null,
+      '<p>Oops</p>',
+      {},
+      { message: ' ' },
+      { message: 'Report', updates: {} },
+      { message: 'Report', updates: null },
+    ]) {
+      expect(readTurnDispatch(body, FALLBACK_YEAR)).toBeNull();
+    }
+  });
+
+  it('rejects a successful HTTP envelope carrying an error alongside a dispatch', () => {
+    const body = { message: 'Report ready.', error: 'Provider unavailable', updates: [] };
+    expect(readTurnDispatch(body, FALLBACK_YEAR)).toBeNull();
+  });
+
+  it('rejects every update if even one entry cannot safely be applied', () => {
+    const first = { type: 'event', description: 'Must not commit.' };
+    for (const invalid of [
+      null,
+      [],
+      1,
+      {},
+      { type: 'owner', provinceName: 3, newOwnerId: 'player' },
+      { type: 'event', description: {} },
+      { type: 'event', description: 'Invalid year', year: { toString: null } },
+      { type: 'time', amount: { toString: false } },
+      { type: 'relation', nationA: 'A' },
+      { type: 'storyStep' },
+    ]) {
+      expect(
+        readTurnDispatch({ message: 'Report', updates: [first, invalid] }, FALLBACK_YEAR)
+      ).toBeNull();
+    }
   });
 });

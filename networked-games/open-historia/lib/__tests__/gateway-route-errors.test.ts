@@ -159,6 +159,11 @@ describe('gateway route errors', () => {
 
   it.each([
     fence('{"message":"cut off'),
+    '{}',
+    '[]',
+    JSON.stringify({ ...turn.output, updates: [null] }),
+    JSON.stringify({ ...turn.output, updates: [{ type: 'time', amount: 1 }, { type: 'unknown' }] }),
+    JSON.stringify({ ...turn.output, message: ' ' }),
     fence('{}'),
     fence('[]'),
     fence(JSON.stringify({ ...turn.output, updates: [null] })),
