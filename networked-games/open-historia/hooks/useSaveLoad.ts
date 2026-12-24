@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { trackCoreAction } from '@/lib/analytics';
 import type { LogEntry } from '@/lib/game-storage';
@@ -13,6 +13,7 @@ function uid(): string {
 }
 
 export function useSaveLoad(deps: {
+  checkpointVersion: number;
   gameState: GameState | null;
   gameConfig: GameConfig | null;
   logs: LogEntry[];
@@ -24,6 +25,7 @@ export function useSaveLoad(deps: {
   initialGameIdLoaded: string | null;
 }) {
   const {
+    checkpointVersion,
     gameState,
     gameConfig,
     logs,
@@ -49,12 +51,34 @@ export function useSaveLoad(deps: {
     }
   }, [initialGameIdLoaded]);
 
+  const continueCopy = useCallback(
+    (id: string) => {
+      setCurrentGameId(id);
+      window.history.replaceState(null, '', `/play/${encodeURIComponent(id)}`);
+      addLog(
+        'Another tab changed this campaign. Your progress is saved in a separate copy.',
+        'info'
+      );
+      void refreshSavedGames();
+    },
+    [addLog, refreshSavedGames]
+  );
+
   const handleSaveGame = useCallback(async () => {
     if (!gameState || !gameConfig) return false;
     try {
       const id = currentGameId || uid();
-      await saveGame(gameState, gameConfig, logs, id, events, storySoFar, completedStepIds);
-      if (!currentGameId) {
+      const savedId = await saveGame(
+        gameState,
+        gameConfig,
+        logs,
+        id,
+        events,
+        storySoFar,
+        completedStepIds
+      );
+      if (savedId !== id) continueCopy(savedId);
+      else if (!currentGameId) {
         setCurrentGameId(id);
         window.history.replaceState(null, '', `/play/${encodeURIComponent(id)}`);
       }
@@ -77,6 +101,7 @@ export function useSaveLoad(deps: {
     storySoFar,
     completedStepIds,
     currentGameId,
+    continueCopy,
     refreshSavedGames,
     addLog,
   ]);
@@ -100,20 +125,45 @@ export function useSaveLoad(deps: {
     setShowSavesPanel(false);
   }, []);
 
-  // Auto-save
-  useEffect(() => {
+  // Persist completed turns and explicit cancellations before paint. Restoring
+  // a save, rewinding and ordinary UI updates stay debounced.
+  const savedVersion = useRef(checkpointVersion);
+  useLayoutEffect(() => {
+    const committed = savedVersion.current !== checkpointVersion;
+    savedVersion.current = checkpointVersion;
     if (!gameState || !gameConfig) return;
-    autoSave(
-      gameState,
-      gameConfig,
-      logs,
-      events,
-      2000,
-      currentGameId || 'autosave',
-      storySoFar,
-      completedStepIds
-    );
-  }, [gameState, gameConfig, logs, events, currentGameId, storySoFar, completedStepIds]);
+    try {
+      autoSave(
+        gameState,
+        gameConfig,
+        logs,
+        events,
+        2000,
+        currentGameId || 'autosave',
+        storySoFar,
+        completedStepIds,
+        committed && currentGameId ? 'checkpoint' : 'debounced',
+        continueCopy
+      );
+    } catch {
+      // Recording this once also schedules a normal retry with the latest state.
+      addLog(
+        'Could not save your changes on this device. Keep this tab open and retry Save from Menu.',
+        'error'
+      );
+    }
+  }, [
+    gameState,
+    gameConfig,
+    logs,
+    events,
+    currentGameId,
+    continueCopy,
+    storySoFar,
+    completedStepIds,
+    checkpointVersion,
+    addLog,
+  ]);
 
   return {
     currentGameId,
