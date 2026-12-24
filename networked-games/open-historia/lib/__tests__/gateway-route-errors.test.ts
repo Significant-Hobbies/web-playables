@@ -89,6 +89,35 @@ describe('gateway route errors', () => {
     });
   }
 
+  const advisor = routes.find(({ path }) => path === '/advisor')!;
+  it.each([
+    '{}',
+    '{"advice":null}',
+    '{"advice":"   "}',
+    '{"advice":{}}',
+  ])('rejects unreadable advisor output %s without a second gateway call', async (text) => {
+    const fetch = vi.fn().mockResolvedValue(gatewayOutput(text));
+    const response = await requestRoute(advisor, fetch);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      ...advisor.fallback,
+      error: 'The AI provider returned malformed output. Please try again.',
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('accepts advice without optional metadata in one gateway call', async () => {
+    const fetch = vi.fn().mockResolvedValue(gatewayOutput('{"advice":" Offer aid. "}'));
+    const response = await requestRoute(advisor, fetch);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      advice: 'Offer aid.',
+      category: 'general',
+      suggestedActions: ['Review the current diplomatic situation'],
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it.each(routes)('retries one transient gateway 503 for $path', async (route) => {
     const fetch = vi
       .fn()
