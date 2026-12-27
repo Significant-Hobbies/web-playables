@@ -224,10 +224,16 @@ test("Ember Road Fleet camp, grouped combat, powers and durable saves", {
         ];
       const arrivalContext = await context(await fixture(arrival));
       const arrivalPage = await arrivalContext.newPage();
+      await arrivalPage.addInitScript(() => {
+        window.progressSignals = [];
+        window.playablesProgress = (...args) => window.progressSignals.push(args);
+      });
       await ready(arrivalPage);
+      assert.deepEqual(await arrivalPage.evaluate(() => window.progressSignals), []);
       await arrivalPage
         .locator(`[data-route="${member === "mira" ? "rescue" : "tracks"}"]`)
         .click();
+      assert.deepEqual(await arrivalPage.evaluate(() => window.progressSignals), [[]]);
       const title = member === "mira" ? "Mira joins the company." : "Cinder joins the company.";
       await arrivalPage.getByRole("dialog", { name: title, exact: true }).waitFor();
       if (member === "cinder")

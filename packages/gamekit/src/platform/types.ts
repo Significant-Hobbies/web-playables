@@ -14,6 +14,8 @@ export interface Platform {
   firstFrameReady(): void;
   /** Call when the game is interactive. */
   gameReady(): void;
+  /** Optional host signal after a player decision has changed the game. No payload. */
+  gameProgressed?(): void;
 
   /** Resolves null when no save exists. */
   loadData(): Promise<string | null>;

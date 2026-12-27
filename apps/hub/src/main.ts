@@ -2,6 +2,14 @@ import { PUBLIC_COPY } from "./public-copy";
 import "./style.css";
 
 import { drawCover } from "./cover";
+import { takeProgress } from "./progress";
+
+// pageshow also handles the hub restored by the browser Back button.
+window.addEventListener("pageshow", () => {
+  if (!takeProgress()) return;
+  const health = (window as Window & { appHealth?: { track(name: string): void } }).appHealth;
+  health?.track("game_progressed");
+});
 
 const COVER_ART: Record<string, string> = {
   "ember-road": "/ember-road-cover.png",

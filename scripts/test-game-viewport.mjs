@@ -250,3 +250,53 @@ test(
       await page.locator("#start-cover").waitFor({ state: "hidden", timeout: 45000 });
     }),
 );
+
+test("hub counts committed play once on return, never on open, cancel or reload", async () =>
+  fixture(async (browser, origin) => {
+    const page = await browser.newPage();
+    const events = [];
+    let loads = 0;
+    await page.exposeFunction("recordEvent", (...args) => events.push(args));
+    await page.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.href === "https://health.sassmaker.com/tracker.js") {
+        loads++;
+        return route.fulfill({
+          contentType: "application/javascript",
+          body: "window.appHealth = {track: window.recordEvent}",
+        });
+      }
+      return route.abort();
+    });
+    await page.goto(origin);
+    await page.locator('a.game-card[href*="idle-startup"]').click();
+    await page.locator(".founder-grid .candidate").first().click();
+    await page.getByRole("button", { name: "Start building" }).click();
+    const offer = async () => {
+      await page.getByRole("button", { name: "Team", exact: true }).click();
+      await page.locator(".gen-row:not(:disabled)").first().click();
+    };
+    const pending = () => page.evaluate(() => sessionStorage.getItem("playables:progress"));
+    await offer();
+    await page.getByRole("button", { name: "Not now", exact: true }).click();
+    assert.equal(await pending(), null);
+    await offer();
+    await page.locator(".hire-modal .candidate").first().click();
+    assert.equal(await pending(), "1");
+    await page.evaluate(() => window.playablesProgress());
+    assert.equal(loads, 1, "No tracker loaded in the game");
+    assert.deepEqual(events, [["game_opened"]]);
+    await page.goBack();
+    await page.waitForLoadState("load");
+    assert.equal(await pending(), null);
+    await page.reload();
+    assert.deepEqual(events, [["game_opened"], ["game_progressed"]]);
+    await page.goto(`${origin}/play/idle-startup/`);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
+      window.playablesProgress();
+    });
+    assert.equal(await pending(), null);
+    await page.close();
+  }));
