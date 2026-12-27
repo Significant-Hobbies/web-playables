@@ -49,6 +49,7 @@ async function boot() {
     onHire(id, avatarSeed, name, traitId) {
       if (sim.buyGenerator(state, id)) {
         sim.recordHire(state, avatarSeed, name, id, traitId);
+        platform.gameProgressed?.();
         ui.render(state);
         void persist();
       }

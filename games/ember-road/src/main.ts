@@ -336,6 +336,7 @@ const actions: UiActions = {
   },
   route(path) {
     if (loaded && !renderer?.settling && chooseRoute(state, path)) {
+      platform.gameProgressed?.();
       audio.play("oath");
       note = "A trail chosen. Your company carries its consequences.";
       changed(true);
@@ -411,6 +412,7 @@ const actions: UiActions = {
       (isEmberMarch(state) || !renderer?.settling) &&
       choosePerk(state, id, offerId, settled)
     ) {
+      platform.gameProgressed?.();
       recordQuestProgress(state.quests, { type: "oath" }, Date.now());
       prepareExperience(state).lessons.oath = true;
       audio.play("oath");

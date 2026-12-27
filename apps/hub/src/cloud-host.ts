@@ -2,6 +2,7 @@ import type { GameId } from "@games/cloud-contract";
 import { mountAccountUi } from "./cloud/account-ui";
 import { type PersistenceHost, PlayablesCloud } from "./cloud/runtime";
 import { connectWarChest } from "./cloud/war-chest";
+import { markProgress, onHubReturn } from "./progress";
 
 const match = location.pathname.match(/^\/play\/(ember-road|idle-startup|war-chest)(?:\/|$)/);
 const gameId = match?.[1] as GameId | undefined;
@@ -30,9 +31,14 @@ const cloud = new PlayablesCloud({
 });
 window.playablesCloud = cloud;
 mountAccountUi(cloud);
-if (gameId && gameId !== "war-chest") window.playablesPersistenceHost = cloud;
-else if (gameId === "war-chest") connectWarChest(cloud);
-else if (!gameId) void cloud.refreshSession();
+if (gameId && gameId !== "war-chest") {
+  window.playablesPersistenceHost = cloud;
+  window.playablesProgress = markProgress;
+} else if (gameId === "war-chest") connectWarChest(cloud);
+else if (!gameId) {
+  onHubReturn();
+  void cloud.refreshSession();
+}
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) void cloud.checkpoint();
 });
@@ -44,6 +50,7 @@ cloud.subscribe((state) =>
 );
 declare global {
   interface Window {
+    playablesProgress?: () => void;
     playablesCloud: PlayablesCloud;
     playablesPersistenceHost?: PersistenceHost;
   }

@@ -14,6 +14,10 @@ export class WebPlatform implements Platform {
   firstFrameReady(): void {}
   gameReady(): void {}
 
+  gameProgressed(): void {
+    window.playablesProgress?.();
+  }
+
   async loadData(): Promise<string | null> {
     if (this.#host) return this.#host.loadData(this.#key);
     try {
@@ -67,6 +71,7 @@ export class WebPlatform implements Platform {
 /** Optional host injection exists only in assembled Pages web builds. YT never reads it. */
 declare global {
   interface Window {
+    playablesProgress?: () => void;
     playablesPersistenceHost?: {
       loadData(key: string): Promise<string | null>;
       saveData(key: string, data: string): Promise<void>;
