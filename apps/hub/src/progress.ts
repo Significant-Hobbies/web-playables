@@ -18,7 +18,7 @@ export function markProgress() {
   }
 }
 
-export function takeProgress() {
+function takeProgress() {
   try {
     if (sessionStorage.getItem(KEY) !== "1") return false;
     sessionStorage.removeItem(KEY);
@@ -26,4 +26,24 @@ export function takeProgress() {
   } catch {
     return false;
   }
+}
+
+export function onHubReturn() {
+  const tracker = document.querySelector('script[src="https://health.sassmaker.com/tracker.js"]');
+  // The SDK queues a pageview at startup and on persisted pageshow. Join that
+  // batch synchronously, even when images delay the first pageshow past flush.
+  tracker?.addEventListener(
+    "load",
+    () => {
+      const report = () => {
+        const health = (window as Window & { appHealth?: { track(name: string): void } }).appHealth;
+        if (takeProgress()) health?.track("game_progressed");
+      };
+      report();
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) report();
+      });
+    },
+    { once: true },
+  );
 }

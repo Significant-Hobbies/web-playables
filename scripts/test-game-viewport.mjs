@@ -264,7 +264,10 @@ test("hub counts committed play once on return, never on open, cancel or reload"
         loads++;
         return route.fulfill({
           contentType: "application/javascript",
-          body: "window.appHealth = {track: window.recordEvent}",
+          body: `window.appHealth = {track: window.recordEvent};
+            document.addEventListener("DOMContentLoaded", () => {
+              window.progressAtReady = sessionStorage.getItem("playables:progress");
+            });`,
         });
       }
       return route.abort();
@@ -289,6 +292,11 @@ test("hub counts committed play once on return, never on open, cancel or reload"
     assert.deepEqual(events, [["game_opened"]]);
     await page.goBack();
     await page.waitForLoadState("load");
+    assert.equal(
+      await page.evaluate(() => window.progressAtReady),
+      null,
+      "Joined startup batch before page load",
+    );
     assert.equal(await pending(), null);
     await page.reload();
     assert.deepEqual(events, [["game_opened"], ["game_progressed"]]);
