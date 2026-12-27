@@ -36,8 +36,13 @@ export function onHubReturn() {
     "load",
     () => {
       const report = () => {
-        const health = (window as Window & { appHealth?: { track(name: string): void } }).appHealth;
-        if (takeProgress()) health?.track("game_progressed");
+        // Older SDKs cannot reserve space without risking an extra request.
+        const health = (
+          window as Window & {
+            appHealth?: { trackOnNextBatch?(name: string): boolean };
+          }
+        ).appHealth;
+        if (takeProgress()) health?.trackOnNextBatch?.("game_progressed");
       };
       report();
       window.addEventListener("pageshow", (event) => {

@@ -264,7 +264,10 @@ test("hub counts committed play once on return, never on open, cancel or reload"
         loads++;
         return route.fulfill({
           contentType: "application/javascript",
-          body: `window.appHealth = {track: window.recordEvent};
+          body: `window.appHealth = {
+              track: window.recordEvent,
+              trackOnNextBatch(...args) { window.recordEvent("batched", ...args); return true; }
+            };
             document.addEventListener("DOMContentLoaded", () => {
               window.progressAtReady = sessionStorage.getItem("playables:progress");
             });`,
@@ -299,7 +302,14 @@ test("hub counts committed play once on return, never on open, cancel or reload"
     );
     assert.equal(await pending(), null);
     await page.reload();
-    assert.deepEqual(events, [["game_opened"], ["game_progressed"]]);
+    assert.deepEqual(events, [["game_opened"], ["batched", "game_progressed"]]);
+    await page.evaluate(() => {
+      delete window.appHealth.trackOnNextBatch;
+      sessionStorage.setItem("playables:progress", "1");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    assert.equal(await pending(), null);
+    assert.equal(events.length, 2, "Older SDK must never fall back to a fresh request");
     await page.goto(`${origin}/play/idle-startup/`);
     await page.evaluate(() => {
       Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
