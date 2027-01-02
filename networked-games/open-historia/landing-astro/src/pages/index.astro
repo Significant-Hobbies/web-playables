@@ -1,5 +1,6 @@
 ---
 import Layout from '@/layouts/Layout.astro';
+import Arcade from '@/components/Arcade.astro';
 import Hero from '@/components/Hero.astro';
 import ValueProp from '@/components/ValueProp.astro';
 import Features from '@/components/Features.astro';
@@ -16,15 +17,6 @@ if (!HOME) throw new Error('Missing canonical home route');
     <ValueProp />
     <Features />
     <Cta />
-    <nav class="oh-arcade" id="arcade" aria-label="More games from AliveVille">
-      <div class="oh-arcade-title">
-        <h2 class="oh-h2">Other worlds to <em>explore</em></h2>
-        <a href="https://idle.aliveville.com/">Visit the arcade →</a>
-      </div>
-      <a href="https://aliveville.com/game/"><strong>AliveVille</strong>Meet the villagers of Ashment in a 3D simulation.</a>
-      <a href="https://idle.aliveville.com/play/war-chest/"><strong>War Chest</strong>Command a company at the crossing.</a>
-      <a href="https://idle.aliveville.com/play/ember-road/"><strong>Ember Road</strong>Forge your knight and choose an oath.</a>
-      <a href="https://idle.aliveville.com/play/idle-startup/"><strong>Idle Startup</strong>Build a team and race your runway.</a>
-    </nav>
+    <Arcade />
   </main>
 </Layout>

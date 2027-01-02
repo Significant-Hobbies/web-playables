@@ -67,6 +67,15 @@ Choose from 20+ historical, modern, alternate, and fictional presets—or write 
 Open source ·
 [GitHub repository](https://github.com/Significant-Hobbies/web-playables/tree/main/networked-games/open-historia)
 
+## Other worlds to *explore*
+
+[Visit the arcade →](https://idle.aliveville.com/)
+
+[**AliveVille** Meet the villagers of Ashment in a 3D simulation.](https://aliveville.com/game/)
+[**War Chest** Command a company at the crossing.](https://idle.aliveville.com/play/war-chest/)
+[**Ember Road** Forge your knight and choose an oath.](https://idle.aliveville.com/play/ember-road/)
+[**Idle Startup** Hire a team and ship your first product.](https://idle.aliveville.com/play/idle-startup/)
+
 
 ---
 <!-- source: https://historia.aliveville.com/play -->

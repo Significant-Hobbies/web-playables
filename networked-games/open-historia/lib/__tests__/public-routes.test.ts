@@ -273,7 +273,11 @@ describe('public Markdown transport contract', () => {
     expect(body('/about')).toContain('https://historia.aliveville.com/play');
     expect(body('/pax-historia-alternative')).toContain('Cost model');
     expect(body('/pax-historia-alternative')).toContain('Closed-source platform.');
-    expect(body('/')).toContain('The memory works.');
-    expect(body('/')).toContain('The campaign still needs better game feel.');
+    expect(body('/')).toContain('Send an envoy to the Ottoman court.');
+    expect(body('/')).toContain('Offer grain in exchange for safe passage.');
+    expect(body('/')).toContain('https://aliveville.com/game/');
+    for (const game of ['war-chest', 'ember-road', 'idle-startup']) {
+      expect(body('/')).toContain(`https://idle.aliveville.com/play/${game}/`);
+    }
   });
 });
