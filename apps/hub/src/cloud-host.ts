@@ -31,9 +31,9 @@ const cloud = new PlayablesCloud({
 });
 window.playablesCloud = cloud;
 mountAccountUi(cloud);
+if (gameId) window.playablesProgress = () => markProgress(gameId);
 if (gameId && gameId !== "war-chest") {
   window.playablesPersistenceHost = cloud;
-  window.playablesProgress = markProgress;
 } else if (gameId === "war-chest") connectWarChest(cloud);
 else if (!gameId) {
   onHubReturn();

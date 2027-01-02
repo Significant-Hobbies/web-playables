@@ -76,9 +76,8 @@ body {
   justify-content: center;
   text-align: center;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(217, 119, 6, 0.12) 0%, transparent 55%),
-    radial-gradient(80% 60% at 50% 100%, rgba(15, 23, 42, 0.6) 0%, transparent 70%),
-    linear-gradient(180deg, var(--oh-bg) 0%, var(--oh-bg-2) 100%);
+    linear-gradient(180deg, #080d18bf, #090e18e8 38%, #080e18eb 57%, #0b0f1966 94%, var(--oh-bg)),
+    url('/footer-art/open-historia.webp') center bottom / cover no-repeat;
 }
 
 /* A thin amber inset frame mimics the in-game OG card top-bar accent
@@ -257,10 +256,11 @@ body {
 .oh-hero-fine,
 .oh-cta-fine {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 11.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--oh-fg-dimmer);
+  font-size: 13px;
+  line-height: 1.65;
+  letter-spacing: 0.025em;
+  color: #d2d9e5;
+  text-shadow: 0 1px 4px var(--oh-bg);
   margin-top: 12px;
 }
 
@@ -586,4 +586,43 @@ fleet-footer-extension > .fleet-footer-navigation {
   .oh-feature:hover {
     transform: none;
   }
+}
+
+.oh-games-link {
+  position: absolute;
+  right: clamp(36px, 5vw, 90px);
+  top: 32px;
+  padding-block: 10px;
+  font-size: 15px;
+  color: var(--oh-fg);
+  text-decoration: none;
+}
+.oh-games-link:hover { color: var(--oh-amber-bright); }
+.oh-arcade {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 32px;
+  padding: 62px 6vw 88px;
+  border-top: 1px solid var(--oh-border);
+}
+.oh-arcade-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  grid-column: 1 / -1;
+}
+.oh-arcade-title h2 { margin: 0; font-size: clamp(32px, 4vw, 56px); }
+.oh-arcade a { color: var(--oh-fg-dim); line-height: 1.55; text-decoration: none; }
+.oh-arcade > a { border-top: 1px solid var(--oh-border); padding-top: 18px; }
+.oh-arcade strong { display: block; color: var(--oh-fg); margin-bottom: 6px; font: 700 24px var(--font-playfair), Georgia, serif; }
+.oh-arcade-title a, .oh-arcade a:hover strong { color: var(--oh-amber-bright); }
+@media (max-width: 880px) { .oh-arcade { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 540px) {
+  .oh-arcade { grid-template-columns: 1fr; gap: 20px; }
+  .oh-hero { padding: 100px 36px 56px; }
+  .oh-btn-primary { letter-spacing: 0.07em; padding-inline: 16px; }
+  .oh-hero-actions { max-width: 100%; }
+  .oh-hero .oh-eyebrow { text-wrap: balance; letter-spacing: 0.12em; }
 }

@@ -1,10 +1,10 @@
 export const PUBLIC_COPY = {
-  status: "Browser games · in development",
+  status: "AliveVille Arcade",
   wordmark: "idle.",
   intro:
-    "Small worlds, ready to play. Forge a wandering knight, build a startup, or lead a company through The Last Crossing. No download or account needed.",
-  proofEyebrow: "Inside the arcade",
-  proofTitle: "Different worlds. One browser.",
+    "Play Ember Road, War Chest and Idle Startup in your browser. No download or account required.",
+  proofEyebrow: "More from AliveVille",
+  proofTitle: "Beyond the arcade",
   proofBody:
-    "Ember Road is an original idle battle game with animated characters, earned upgrades and a fresh perk build each journey. Idle Startup is an incremental company simulator built on gamekit, with a separate YouTube Playables build. War Chest is a Godot tactical story prototype with a twelve-encounter campaign, animated companions and a spatial equipment chest. War Chest saves in this browser and is best played in landscape on a larger screen. The games include no analytics; visits to the hub are measured separately.",
+    "Explore a village whose residents remember you in AliveVille, or lead a nation through an alternate history in Open Historia.",
 } as const;

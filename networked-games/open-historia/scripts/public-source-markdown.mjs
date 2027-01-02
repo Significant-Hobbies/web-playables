@@ -75,7 +75,9 @@ async function astroSection(name) {
 
 export async function sourceMarkdown() {
   return {
-    '/': (await Promise.all(['Hero', 'ValueProp', 'Features', 'Cta'].map(astroSection))).join('\n'),
+    '/': (
+      await Promise.all(['Hero', 'ValueProp', 'Features', 'Cta', 'Arcade'].map(astroSection))
+    ).join('\n'),
     '/about': await reactPage('AboutPage.tsx'),
     '/privacy': await reactPage('PrivacyPage.tsx'),
     '/pax-historia-alternative': await reactPage('PaxHistoriaAlternativePage.tsx'),

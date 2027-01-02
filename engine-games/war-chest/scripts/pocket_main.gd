@@ -808,6 +808,8 @@ func resolve_turn():
  var before=game.battle.duplicate(true)
  for e in before.enemies: e.motion_power=game.attack_power(e)
  game.resolve()
+ if OS.has_feature("web"):
+  JavaScriptBridge.eval("window.playablesProgress?.()")
  before.motion_attack_state=game.resolution_start;before.motion_absorbed=game.hazard_absorbed
  before.motion_enemy_turn=game.enemy_turn_started
  field.animate_change(before,"","",true);hold_final_impact()

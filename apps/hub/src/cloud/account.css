@@ -482,3 +482,12 @@
     inset 0 1px #ffc6a0,
     0 4px 0 #602b20;
 }
+
+.arcade-return {
+  display: block;
+  padding: 12px;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--foreground);
+}
