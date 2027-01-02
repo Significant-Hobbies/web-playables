@@ -24,11 +24,11 @@ const identity = {
   openapi: origin + "/openapi.json",
   contact: "https://github.com/Significant-Hobbies/web-playables",
   trainingAllowed: true,
-  updatedAt: "2026-10-27",
+  updatedAt: "2027-01-03",
   excludedPaths: ["/api", "/auth", "/admin", "/dashboard"],
 };
 const pages = {
-  "/": `# ${PUBLIC_COPY.wordmark}\n\n${PUBLIC_COPY.status}\n\n${PUBLIC_COPY.intro}\n\n${GAMES.map((game) => `## ${game.title}\n\n${game.tagline}\n\n[Play →](${origin}/play/${game.id}/)`).join("\n\n")}\n\n## ${PUBLIC_COPY.proofTitle}\n\n${PUBLIC_COPY.proofEyebrow}\n\n${PUBLIC_COPY.proofBody}\n`,
+  "/": `# ${PUBLIC_COPY.wordmark}\n\n${PUBLIC_COPY.status}\n\n${PUBLIC_COPY.intro}\n\n${GAMES.map((game) => `## ${game.title}\n\n${game.tagline}\n\n[Play →](${origin}/play/${game.id}/)`).join("\n\n")}\n\n## ${PUBLIC_COPY.proofTitle}\n\n${PUBLIC_COPY.proofEyebrow}\n\n${PUBLIC_COPY.proofBody}\n\n[AliveVille](https://aliveville.com/game/) · [Open Historia](https://historia.aliveville.com/)\n`,
 };
 for (const game of GAMES.filter((game) => game.status === "live")) {
   if (game.entry) {

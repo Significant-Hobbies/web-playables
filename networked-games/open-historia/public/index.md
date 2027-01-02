@@ -4,29 +4,31 @@
 
 Canonical: https://historia.aliveville.com/
 
+[More games ↓](https://historia.aliveville.com/#arcade)
+
 Playable AI grand-strategy experiment
 
 # Open *Historia*
 
 Rewrite history. Command nations in plain English.
 
-Type “invade Bohemia” or “send envoy to the Ottoman court.” An AI Game Master moves armies, shifts treaties, and remembers your campaign across 20+ scenarios from 793 AD to 2040. The core loop is playable; the map and campaign pacing are still prototype-grade.
+Choose a nation in one of 20+ scenarios, from 793 AD to 2040. Give an order and watch the AI Game Master move armies, change borders and remember your alliances.
 
 [Pick a scenario and start](https://historia.aliveville.com/play)
 
 No account required · free AI option · bring your own key · [GitHub repository](https://github.com/Significant-Hobbies/web-playables/tree/main/networked-games/open-historia)
 
-·  THE PITCH  ·
+Your first turn
 
-## The world’s most opinionated *Game Master.*
+## Give an *order.*
 
-Every Paradox game ships with hard-coded events and scripted ledgers. Open Historia ships with an **LLM**. You type “invade Bohemia” or “send envoy to Ottoman court” and the AI returns the consequences — armies move, treaties shift, relations decay or warm. The Game Master keeps a running summary of your campaign so the world remembers, turn after turn.
+“Send an envoy to the Ottoman court. *Offer grain in exchange for safe passage.*”
 
-The memory works. *The campaign still needs better game feel.*
+Write the terms yourself. The Game Master weighs your offer against the current state of the world. Read the response, check the map and decide whether to sweeten the deal or risk the crossing.
 
 ·  FEATURES  ·
 
-## The working loop. *Still an experiment.*
+## Your campaign, *your timeline.*
 
 I
 
@@ -48,11 +50,11 @@ Significant events create checkpoints. Rewind to an earlier checkpoint with save
 
 ·  LAUNCH  ·
 
-## Try the current build. *Rewrite the rest.*
+## Choose your era. *Rewrite the rest.*
 
 Choose from 20+ historical, modern, alternate, and fictional presets—or write your own start year, nation, and brief. Expect a working prototype, not a finished grand-strategy game.
 
 [Open the playable prototype](https://historia.aliveville.com/play)
 
-Held project · playable core loop ·
+Open source ·
 [GitHub repository](https://github.com/Significant-Hobbies/web-playables/tree/main/networked-games/open-historia)

@@ -636,6 +636,11 @@ function Account({ cloud }: { cloud: PlayablesCloud }) {
             </footer>
           )}
         </SaveOptions>
+        {state.gameId && !busy && !conflict && !state.reloadRequired && (
+          <a className="arcade-return" href="/">
+            ← Back to AliveVille Arcade
+          </a>
+        )}
         {busy && (
           <p role="status" className="account-working">
             Working…

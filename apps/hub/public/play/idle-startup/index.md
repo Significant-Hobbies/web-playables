@@ -1,6 +1,6 @@
 # Idle Startup
 
-Idle Startup is the retained playable result of the Web Playables research lab.
+Start with a founder and $25,000 in a garage. Turn the first hire into a product before payroll eats through your cash.
 
 ## How it works
 
@@ -8,11 +8,11 @@ Ship product features, hire a team, raise funding rounds, and improve a simulate
 
 ## Access and privacy
 
-The game is publicly playable without an account or installation. Saves stay in the local gamekit persistence layer; no private player state is part of public discovery.
+The game is publicly playable without an account or installation. Guest saves stay in your browser. Sign in for optional cloud saves.
 
-## Distribution proof
+## More games
 
-The same game code builds for a normal browser deployment and a submission-ready YouTube Playable package through platform adapters.
+[AliveVille Arcade](https://idle.aliveville.com/) · [Open Historia](https://historia.aliveville.com/) · [AliveVille](https://aliveville.com/game/)
 
 ## Canonical page
 

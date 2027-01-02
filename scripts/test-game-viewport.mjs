@@ -289,10 +289,10 @@ test("hub counts committed play once on return, never on open, cancel or reload"
     assert.equal(await pending(), null);
     await offer();
     await page.locator(".hire-modal .candidate").first().click();
-    assert.equal(await pending(), "1");
+    assert.equal(await pending(), "idle-startup");
     await page.evaluate(() => window.playablesProgress());
     assert.equal(loads, 1, "No tracker loaded in the game");
-    assert.deepEqual(events, [["game_opened"]]);
+    assert.deepEqual(events, [["game_opened", { game_id: "idle-startup" }]]);
     await page.goBack();
     await page.waitForLoadState("load");
     assert.equal(
@@ -302,19 +302,63 @@ test("hub counts committed play once on return, never on open, cancel or reload"
     );
     assert.equal(await pending(), null);
     await page.reload();
-    assert.deepEqual(events, [["game_opened"], ["batched", "game_progressed"]]);
+    assert.deepEqual(events, [
+      ["game_opened", { game_id: "idle-startup" }],
+      ["batched", "game_progressed"],
+      ["arcade.progress", { game_id: "idle-startup" }],
+    ]);
     await page.evaluate(() => {
       delete window.appHealth.trackOnNextBatch;
       sessionStorage.setItem("playables:progress", "1");
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
     });
     assert.equal(await pending(), null);
-    assert.equal(events.length, 2, "Older SDK must never fall back to a fresh request");
+    assert.equal(events.length, 3, "Older SDK must never fall back to a fresh request");
     await page.goto(`${origin}/play/idle-startup/`);
     await page.evaluate(() => {
       Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
       window.playablesProgress();
     });
     assert.equal(await pending(), null);
+    await page.close();
+  }));
+
+test("arcade links, game previews and canonicals work before JavaScript", async () =>
+  fixture(async (browser, origin) => {
+    const page = await browser.newPage({ javaScriptEnabled: false });
+    await page.route("**/*", (route) =>
+      route.request().url().startsWith(origin) ? route.continue() : route.abort(),
+    );
+    await page.goto(origin);
+    const links = await page
+      .locator("main a")
+      .evaluateAll((nodes) => nodes.map((node) => node.href));
+    for (const url of ["https://historia.aliveville.com/", "https://aliveville.com/game/"])
+      assert.ok(links.includes(url), url);
+    const schema = async () =>
+      JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+    const listing = await schema();
+    assert.equal(listing.hasPart.length, 3);
+    for (const id of ["ember-road", "idle-startup", "war-chest"]) {
+      const path = `/play/${id}/`;
+      assert.ok(links.includes(origin + path));
+      await page.goto(origin + path);
+      const game = await schema();
+      assert.equal(game["@type"], "VideoGame");
+      assert.equal(game.url, `https://idle.aliveville.com${path}`);
+      assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), game.url);
+      assert.ok(
+        listing.hasPart.some((entry) => entry.url === game.url && entry.name === game.name),
+      );
+      assert.equal(
+        await page.locator('meta[property="og:image"]').getAttribute("content"),
+        game.image,
+      );
+      assert.equal((await page.request.get(origin + new URL(game.image).pathname)).status(), 200);
+      assert.equal(
+        await page.locator('script[src*="tracker.js"],script[src*="clarity"]').count(),
+        0,
+      );
+    }
     await page.close();
   }));

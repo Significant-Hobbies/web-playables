@@ -167,6 +167,12 @@ try {
   await page.keyboard.press("Space");
   await page.waitForTimeout(200);
   const afterTurn = await snapshot();
+  if (!process.env.WAR_CHEST_BASE_URL) {
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem("playables:progress")),
+      "war-chest",
+    );
+  }
   assert(afterTurn.battle.round > initial.battle.round, "Ending a turn resolves the enemy phase");
   let stored = false;
   const saveDeadline = Date.now() + 20000;

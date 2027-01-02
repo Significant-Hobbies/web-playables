@@ -1,16 +1,16 @@
 # Idle — Web Playables
 
-> Small worlds, ready to play. Forge a wandering knight, build a startup, or lead a company through The Last Crossing. No download or account needed.
+> Play Ember Road, War Chest and Idle Startup in your browser. No download or account required.
 
 
 <!-- Keep in sync with robots.txt and ai.txt. -->
 
 ## Public pages
 
-- [idle.](https://idle.aliveville.com/index.md): Small worlds, ready to play. Forge a wandering knight, build a startup, or lead a company through The Last Crossing. No download or account needed.
-- [Ember Road](https://idle.aliveville.com/play/ember-road.md): Forge your knight. Choose your oaths. Walk one road further.
-- [War Chest](https://idle.aliveville.com/play/war-chest.md): Defend the crossing. Pack your gear. Bring the company home.
-- [Idle Startup](https://idle.aliveville.com/play/idle-startup.md): Ship features. Hire the team. Raise the round.
+- [idle.](https://idle.aliveville.com/index.md): Play Ember Road, War Chest and Idle Startup in your browser. No download or account required.
+- [Ember Road](https://idle.aliveville.com/play/ember-road.md): Choose an oath and forge gear that survives the next defeat.
+- [War Chest](https://idle.aliveville.com/play/war-chest.md): Pack your chest and hold the gate while families escape.
+- [Idle Startup](https://idle.aliveville.com/play/idle-startup.md): Hire your first team and ship before the runway runs out.
 
 ## Machine-readable
 

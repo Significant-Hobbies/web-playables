@@ -4,28 +4,28 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/og-card.jpg" fetchpriority="high" />
+    <link rel="preload" as="image" href="/art/ember-road.webp" fetchpriority="high" />
 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Idle — a browser and YouTube Playables game lab</title>
+    <title>AliveVille Arcade — Free browser games</title>
     <meta
       name="description"
-      content="Play Idle Startup and inspect the reusable gamekit built to study idle mechanics, offline progress, and YouTube Playables packaging."
+      content="ARCADE_SUMMARY"
     />
-    <meta name="ai-summary" content="Play Idle Startup and inspect the reusable gamekit built to study idle mechanics, offline progress, and YouTube Playables packaging." />
+    <meta name="ai-summary" content="ARCADE_SUMMARY" />
     <link rel="alternate" type="text/markdown" href="https://idle.aliveville.com/index.md" />
     <link rel="canonical" href="https://idle.aliveville.com/" />
     <meta property="og:url" content="https://idle.aliveville.com/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Idle — a browser and YouTube Playables game lab" />
-    <meta property="og:description" content="Play Idle Startup and inspect the reusable gamekit built to study idle mechanics, offline progress, and portable packaging." />
+    <meta property="og:title" content="AliveVille Arcade — Free browser games" />
+    <meta property="og:description" content="ARCADE_SUMMARY" />
     <meta property="og:image" content="https://idle.aliveville.com/og-card.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Idle — a browser and YouTube Playables game lab" />
-    <meta name="twitter:description" content="Play Idle Startup and inspect the reusable gamekit behind its web and YouTube-ready builds." />
+    <meta name="twitter:title" content="AliveVille Arcade — Free browser games" />
+    <meta name="twitter:description" content="ARCADE_SUMMARY" />
     <meta name="twitter:image" content="https://idle.aliveville.com/og-card.jpg" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Idle — Web Playables","url":"https://idle.aliveville.com/","description":"A parked browser-game lab with one retained idle game and a reusable web and YouTube Playables gamekit.","hasPart":{"@type":"VideoGame","name":"Idle Startup","url":"https://idle.aliveville.com/play/idle-startup/","gamePlatform":["Web browser","YouTube Playables"],"isAccessibleForFree":true}}</script>
+    <!-- catalog-schema -->
     <link rel="stylesheet" href="/footer.css" />
     <script type="module" src="/footer.js"></script>
     <script src="/clarity.js" defer></script>
@@ -34,7 +34,24 @@
     <script src="https://health.sassmaker.com/tracker.js" data-key="ahk_pub_0ac38e4a0b9da683704ce1845d9fd0edd04d75072845fc8f304e9f36346868b2" data-project="app-import-6957925e22217c2b051197eef6d4b6e25127be0f66b2f858160eebd2b319dab5" data-identity="session" data-vitals defer></script>
   </head>
   <body>
-    <div id="app"><main><h1>Idle — Web Playables</h1><p>Idle is a parked browser-game laboratory built to learn how idle mechanics, offline progress, reusable HTML5 infrastructure, and portable game distribution work in practice.</p><h2>Play Idle Startup</h2><p>The retained game is publicly playable without an account. Ship features, hire a team, raise rounds, accumulate progress while away, and continue through versioned local saves.</p><h2>What the lab produced</h2><p>A shared gamekit owns the simulation loop, saves, offline progress, pause behavior, platform adapters, and build boundaries. The same mechanic ships as a normal browser experience and as a submission-ready YouTube Playable package.</p><h2>Portable by design</h2><p>Game code talks only to a platform adapter, so it does not depend directly on browser storage, visibility APIs, analytics, or external networks. Timers stop when the host pauses, bundled assets avoid third-party requests, pointer controls support mouse and touch, and the layout adapts to portrait, square, and landscape frames. These constraints keep the retained game useful as distribution research rather than only as a one-off demo.</p><p>The save manager wraps player progress in a versioned envelope, supports future migrations, and rejects payloads beyond the platform limit. The simulation is deterministic enough to test prestige and offline earnings without depending on wall-clock animation. Those implementation boundaries are the main proof of the project: it studies how a small game can remain portable, testable, and host-aware while still feeling immediate to a player.</p><h2>Current state</h2><p>The research goal produced one live game, a reusable kit, and YouTube-compatible packaging. The project is now parked. There is no promised next game, paid product, account system, or public roadmap.</p></main></div>
+    <div class="backdrop" aria-hidden="true"></div>
+    <main class="frame">
+      <header>
+        <p class="status">AliveVille Arcade</p>
+        <h1>idle.</h1>
+        <p class="intro">Three games to play in your browser. No download or account required.</p>
+      </header>
+      <section class="game-grid" aria-label="Games"><!-- game-list --></section>
+      <nav class="proof" aria-label="More AliveVille games">
+        <div><p class="proof__eyebrow">More from AliveVille</p><h2>Beyond the arcade</h2></div>
+        <div class="worlds">
+          <a href="https://historia.aliveville.com/"><strong>Open Historia ↗</strong>Lead a nation and rewrite history in your own words.</a>
+          <a href="https://aliveville.com/game/"><strong>AliveVille ↗</strong>Meet the villagers of Ashment and take on your first quest.</a>
+          <a href="https://aliveville.com/">About the AliveVille simulation →</a>
+        </div>
+      </nav>
+    </main>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
